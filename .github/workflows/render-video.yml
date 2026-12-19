@@ -1,0 +1,32 @@
+name: Render Video Uji
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pasang ffmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+
+      - name: Render video vertikal 6 detik
+        run: |
+          ffmpeg -y \
+            -f lavfi -i "gradients=s=1080x1920:c0=0x14532d:c1=0x0ea5e9:c2=0xf59e0b:c3=0x14532d:speed=0.02:d=6:r=30" \
+            -f lavfi -i anullsrc=channel_layout=stereo:sample_rate=44100 \
+            -vf "drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='Render GitHub Berhasil':fontsize=72:fontcolor=white:borderw=3:bordercolor=black:x=(w-text_w)/2:y=(h-text_h)/2-90,drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf:text='mulaie - uji render video':fontsize=44:fontcolor=white:borderw=2:bordercolor=black:x=(w-text_w)/2:y=(h-text_h)/2+30" \
+            -t 6 -c:v libx264 -pix_fmt yuv420p -r 30 -c:a aac -shortest \
+            render-uji-github.mp4
+          ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 render-uji-github.mp4
+
+      - name: Unggah hasil render
+        uses: actions/upload-artifact@v4
+        with:
+          name: render-uji-github
+          path: render-uji-github.mp4
+          retention-days: 1
