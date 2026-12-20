@@ -1,0 +1,83 @@
+name: Render Stok TikTok 1 Bulan
+
+# Stok tambahan @mulaiedan0: 90 video (30 hari x 3 slot), periode 24 Des 2026-22 Jan 2027.
+# Cron tiap 3 jam merender batch berikutnya (6 video) sampai 90 tuntas, lalu berhenti sendiri.
+# Artifact retensi 1 hari hanya pengaman: Muse mengunduh ke komputernya, mencadangkan
+# ke Drive Kantor, lalu menghapus artifact dari GitHub.
+on:
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "Indeks awal batch (kosong = lanjut dari state.json)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render-stok-tiktok
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tentukan batch
+        id: batch
+        run: |
+          if [ -n "${{ inputs.start }}" ]; then
+            START="${{ inputs.start }}"
+          else
+            START=$(python3 -c "import json;print(json.load(open('stok-tiktok/state.json'))['next'])")
+          fi
+          echo "start=$START" >> "$GITHUB_OUTPUT"
+          if [ "$START" -ge 90 ]; then echo "done=true" >> "$GITHUB_OUTPUT"; else echo "done=false" >> "$GITHUB_OUTPUT"; fi
+          echo "Batch mulai indeks $START"
+
+      - name: Pasang ffmpeg dan font
+        if: steps.batch.outputs.done == 'false'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q pillow numpy edge-tts
+
+      - name: Render 6 video
+        if: steps.batch.outputs.done == 'false'
+        run: |
+          python3 stok-tiktok/produce_stok.py --start ${{ steps.batch.outputs.start }} --count 6 --out out
+          ls -lh out/*.mp4
+          for f in out/*.mp4; do ffprobe -v error -show_entries stream=width,height -show_entries format=duration -of csv=p=0 "$f"; done
+
+      - name: Unggah hasil render
+        if: steps.batch.outputs.done == 'false'
+        uses: actions/upload-artifact@v4
+        with:
+          name: stok-tiktok-${{ steps.batch.outputs.start }}
+          path: |
+            out/*.mp4
+            out/manifest.json
+            out/caption.md
+          retention-days: 1
+
+      - name: Majukan state
+        if: steps.batch.outputs.done == 'false'
+        run: |
+          python3 - <<'PY'
+          import json
+          start = int("${{ steps.batch.outputs.start }}")
+          state = json.load(open('stok-tiktok/state.json'))
+          state['next'] = max(state['next'], min(90, start + 6))
+          json.dump(state, open('stok-tiktok/state.json', 'w'), indent=2)
+          print(state)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add stok-tiktok/state.json
+          git commit -m "Stok TikTok batch ${{ steps.batch.outputs.start }} selesai [skip ci]" || echo "state tidak berubah"
+          git push
