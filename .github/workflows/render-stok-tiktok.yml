@@ -1,12 +1,12 @@
 name: Render Stok TikTok 1 Bulan
 
 # Stok tambahan @mulaiedan0: 90 video (30 hari x 3 slot), periode 24 Des 2026-22 Jan 2027.
-# Cron tiap 3 jam merender batch berikutnya (6 video) sampai 90 tuntas, lalu berhenti sendiri.
+# Cron 2x sehari (08.17 & 20.17 WIB) merender batch berikutnya (6 video, 6 request Gemini) sampai 90 tuntas, lalu berhenti sendiri. Kuota free tier Gemini belasan request/hari.
 # Artifact retensi 1 hari hanya pengaman: Muse mengunduh ke komputernya, mencadangkan
 # ke Drive Kantor, lalu menghapus artifact dari GitHub.
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "17 1,13 * * *"
   workflow_dispatch:
     inputs:
       start:
@@ -45,10 +45,12 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
-          pip install -q pillow numpy supertonic
+          pip install -q pillow numpy
 
       - name: Render 6 video
         if: steps.batch.outputs.done == 'false'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
           python3 stok-tiktok/produce_stok.py --start ${{ steps.batch.outputs.start }} --count 6 --out out
           ls -lh out/*.mp4
@@ -61,6 +63,7 @@ jobs:
           name: stok-tiktok-${{ steps.batch.outputs.start }}
           path: |
             out/*.mp4
+            out/*-vo.wav
             out/manifest.json
             out/caption.md
           retention-days: 1
