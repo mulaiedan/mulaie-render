@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Render batch stok TikTok @mulaiedan0 di GitHub Actions.
 Visual orisinal PIL, VO Supertonic F2 lang=id (persis ritme 20 produksi muse-chat-3;
-edge-tts/gTTS dinilai Disa robotic dan tidak lulus, jadi tidak dipakai), musik orisinal disintesis skrip ini
-(bukan stok pihak ketiga) sehingga aman di repo publik.
+edge-tts/gTTS dinilai Disa robotic dan tidak lulus, jadi tidak dipakai).
+Format riset referensi 20 Des 2026 (persetujuan Disa 18.06 WIB): TANPA musik latar
+(voice-first, hanya klik UI halus + jeda hening sebelum pertanyaan kunci), gerbang
+kata kunci komentar besar di frame pertama + kartu akhir ditukar tautan template
+gratis blog Mulaie, A/B berdampingan sejak frame 1 dengan taruhan hasil usaha.
 Pakai: python3 produce_stok.py --start 0 --count 6 --out out
 Indeks global 0..89: hari = idx//3, slot = idx%3 (0 demo 11.00, 1 A/B 18.00, 2 showcase 20.00).
 Periode stok 24 Des 2026 + hari.
@@ -35,6 +38,11 @@ def center(d, text, y, f, fill, maxw=940, lh=1.12):
         d.text(((W - d.textlength(ln, font=f)) / 2, y), ln, font=f, fill=fill)
         y += f.size * lh
     return y
+def center_at(d, text, cx, y, f, fill, maxw=940, lh=1.12):
+    for ln in wrap(d, text, f, maxw):
+        d.text((cx - d.textlength(ln, font=f) / 2, y), ln, font=f, fill=fill)
+        y += f.size * lh
+    return y
 def bg(pal, variant):
     img = Image.new("RGB", (W, H), pal[2]); d = ImageDraw.Draw(img, "RGBA")
     for i in range(H):
@@ -59,7 +67,7 @@ def visual(d, pal, subject, kind, cx=540, cy=900, scale=1.0, accent=None):
     if kind == 0:  # poster
         d.rounded_rectangle([x0, y0, x1, y1], 36, fill=(255,255,255), outline=pal[0], width=10)
         d.rectangle([x0, y0, x1, y0+int(190*scale)], fill=accent)
-        center(d, subject, y0+int(300*scale), font(int(76*scale)), pal[0], w-90)
+        center_at(d, subject, cx, y0+int(300*scale), font(int(76*scale)), pal[0], w-90)
         for i in range(3):
             yy = y0+int((560+i*80)*scale); d.rounded_rectangle([x0+70, yy, x1-70-(i*60), yy+34], 17, fill=pal[1])
     elif kind == 1:  # toples/botol berlabel
@@ -70,12 +78,12 @@ def visual(d, pal, subject, kind, cx=540, cy=900, scale=1.0, accent=None):
             d.ellipse([xx, yy, xx+72, yy+56], fill=(217,164,65))
         ly0, ly1 = cy-int(120*scale), cy+int(190*scale)
         d.rounded_rectangle([x0+90, ly0, x1-90, ly1], 30, fill=accent)
-        center(d, subject, ly0+34, font(int(58*scale)), (255,255,255), w-230)
+        center_at(d, subject, cx, ly0+34, font(int(58*scale)), (255,255,255), w-230)
     elif kind == 2:  # kartu
         d.rounded_rectangle([x0-40, cy-int(300*scale), x1+40, cy+int(300*scale)], 44, fill=(255,255,255), outline=pal[0], width=10)
         d.ellipse([cx-90, cy-int(240*scale), cx+90, cy-int(60*scale)], fill=accent)
         d.text((cx-34, cy-int(205*scale)), "✓", font=font(110), fill=(255,255,255))
-        center(d, subject, cy-int(10*scale), font(int(64*scale)), pal[0], w-40)
+        center_at(d, subject, cx, cy-int(10*scale), font(int(64*scale)), pal[0], w-40)
         d.rounded_rectangle([cx-190, cy+int(190*scale), cx+190, cy+int(252*scale)], 31, fill=pal[1])
     else:  # stiker bintang
         pts = []
@@ -83,8 +91,8 @@ def visual(d, pal, subject, kind, cx=540, cy=900, scale=1.0, accent=None):
             ang = math.pi*i/12; r = (400 if i % 2 == 0 else 315) * scale
             pts.append((cx + r*math.cos(ang), cy + r*math.sin(ang)))
         d.polygon(pts, fill=accent, outline=(255,255,255))
-        center(d, subject, cy-int(120*scale), font(int(66*scale)), (255,255,255), int(560*scale))
-def scene(pal, variant, seri, slot_label, big, sub, kind, subject, badge=None, sticker=None, progress=None):
+        center_at(d, subject, cx, cy-int(120*scale), font(int(66*scale)), (255,255,255), int(560*scale))
+def scene(pal, variant, seri, slot_label, big, sub, kind, subject, badge=None, keyword=None, progress=None):
     img, d = bg(pal, variant); header(d, pal, seri, slot_label)
     if progress:  # bar kemajuan adegan: penonton tahu video berjalan ke mana
         cur, tot = progress; bw = (W - 96 - (tot - 1) * 10) / tot
@@ -94,17 +102,60 @@ def scene(pal, variant, seri, slot_label, big, sub, kind, subject, badge=None, s
                                 fill=pal[0] if i < cur else (255, 255, 255, 170))
     y = center(d, big.upper(), 170, font(84), pal[0])
     visual(d, pal, subject, kind, cy=1010)
-    if badge and not sticker:  # stiker menggantikan badge agar tidak bertumpuk
+    if badge and not keyword:
         d.rounded_rectangle([240, 1460, 840, 1560], 50, fill=pal[0])
         center(d, badge, 1484, font(52), (255,255,255), 560)
-    if sticker:  # stiker gaya polling/ajakan, miring sedikit seperti stiker TikTok
-        lay = Image.new("RGBA", (760, 120), (0,0,0,0)); ld = ImageDraw.Draw(lay)
-        tw = ld.textlength(sticker, font=font(46)); pw = min(740, tw + 90)
-        ld.rounded_rectangle([(760-pw)/2, 14, (760+pw)/2, 106], 46, fill=(255,255,255,245), outline=pal[0], width=6)
-        ld.text(((760-tw)/2, 32), sticker, font=font(46), fill=pal[0])
-        img.paste(lay.rotate(3, expand=True, resample=Image.BICUBIC), (160, 1400),
-                  lay.rotate(3, expand=True, resample=Image.BICUBIC))
+    if keyword:  # gerbang kata kunci BESAR (riset: ajakan kecil = 2 komentar, besar = 151)
+        d.rounded_rectangle([90, 1420, 990, 1580], 60, fill=pal[0], outline=(255,255,255), width=8)
+        center(d, f"KOMEN '{keyword}'", 1448, font(92), (255,255,255), 860)
     center(d, sub, 1610, font(52, False), (31,41,55), 920)
+    return img
+
+BLOG_URL = "https://www.lupan.web.id/"
+def keyword_for(kw, day):
+    k = kw.lower()
+    if "ramadan" in k or "berbuka" in k: return "RAMADAN"
+    if "lebaran" in k or "hampers" in k: return "LEBARAN"
+    return ["MAU", "TEMPLATE", "UMKM"][day % 3]
+def chip(d, cx, y, text, pal, fill=None):
+    f = font(36); lines = wrap(d, text, f, 430)
+    pw = min(500, max(d.textlength(ln, font=f) for ln in lines) + 52)
+    ph = 30 + len(lines) * 44
+    d.rounded_rectangle([cx-pw/2, y, cx+pw/2, y+ph], 36, fill=fill or (255,255,255), outline=pal[0], width=5)
+    center_at(d, text, cx, y+14, f, pal[0], 430)
+def scene_ab_split(pal, variant, seri, label, kw, p1, p2, kind, subject, keyword, progress):
+    """Frame 1 A/B: dua pilihan BERDAMPINGAN berlabel sifat + taruhan + kata kunci besar."""
+    img, d = bg(pal, variant); header(d, pal, seri, label)
+    cur, tot = progress; bw = (W - 96 - (tot - 1) * 10) / tot
+    for i in range(tot):
+        x0 = 48 + i * (bw + 10)
+        d.rounded_rectangle([x0, 134, x0 + bw, 150], 8, fill=pal[0] if i < cur else (255,255,255,170))
+    center(d, (kw + ": A ATAU B?").upper(), 170, font(80), pal[0])
+    center(d, "yang mana bikin pembeli berhenti scroll?", 420, font(50, False), (31,41,55), 940)
+    visual(d, pal, subject, kind, cx=272, cy=960, scale=0.62)
+    visual(d, pal, subject, kind, cx=808, cy=960, scale=0.62, accent=pal[0])
+    for cx, lab in [(272, "A"), (808, "B")]:
+        d.ellipse([cx-62, 560, cx+62, 684], fill=pal[0], outline=(255,255,255), width=6)
+        d.text((cx-d.textlength(lab, font=font(76))/2, 580), lab, font=font(76), fill=(255,255,255))
+    chip(d, 272, 1280, p1, pal); chip(d, 808, 1280, p2, pal)
+    d.rounded_rectangle([90, 1420, 990, 1580], 60, fill=pal[0], outline=(255,255,255), width=8)
+    center(d, f"KOMEN '{keyword}'", 1448, font(92), (255,255,255), 860)
+    center(d, "tebak dulu, jawabannya dibuka di video ini", 1610, font(48, False), (31,41,55), 920)
+    return img
+def endcard(pal, variant, seri, label, keyword, progress, extra=None):
+    img, d = bg(pal, variant); header(d, pal, seri, label)
+    cur, tot = progress; bw = (W - 96 - (tot - 1) * 10) / tot
+    for i in range(tot):
+        x0 = 48 + i * (bw + 10)
+        d.rounded_rectangle([x0, 134, x0 + bw, 150], 8, fill=pal[0] if i < cur else (255,255,255,170))
+    center(d, "MAU TEMPLATENYA?", 300, font(88), pal[0])
+    d.rounded_rectangle([60, 560, 1020, 860], 70, fill=pal[0], outline=(255,255,255), width=10)
+    center(d, "KOMEN", 610, font(72), (255,255,255), 900)
+    center(d, f"'{keyword}'", 700, font(150), (255,255,255), 900)
+    y = center(d, "kukirim tautan template gratisnya", 920, font(58), (31,41,55), 940)
+    y = center(d, "tautannya kupin di komentar", y + 16, font(50, False), (31,41,55), 940)
+    if extra: center(d, extra, y + 44, font(56), pal[0], 940)
+    center(d, "simpan + bagikan ke teman UMKM", 1420, font(52), pal[0], 940)
     return img
 def scenes_for(idx):
     day, slot = idx // 3, idx % 3
@@ -113,50 +164,63 @@ def scenes_for(idx):
     pal = PALETTES[(day + slot*3) % len(PALETTES)]
     seri = f"STOK #{idx+1:02d}"; kind = (day + slot) % 4
     date = START_DATE + datetime.timedelta(days=day)
+    keyword = keyword_for(kw, day)
+    pin = (f"Komen '{keyword}' dan ambil template gratisnya di sini: {BLOG_URL} "
+           f"(daftar template gratis Mulaie, pilih yang cocok buat tokomu)")
     if slot == 0:
-        label = "11.00 • DEMO"
-        specs = [(kw + "?", "sudah rapi belum? jawabannya di akhir", "?", "CEK PUNYAMU"),
-                 ("sebelum: polos", "pelanggan harus menebak sendiri", "SEBELUM", None),
-                 ("sesudah: jelas", p1, "SESUDAH", "BEDA BANGET KAN?"),
-                 ("detail yang bekerja", p2, None, None),
-                 ("jangan lupa ini", p3, None, "KETUK SIMPAN"),
-                 ("jadi, sudah rapi belum?", "kalau belum, mulai dari contoh ini", None, "TULIS DI KOMENTAR"),
-                 ("simpan contoh ini", q, "SIMPAN", "SIMPAN BUAT NANTI")]
-        vo = (f"Coba cek {kw} jualanmu, sudah rapi belum? Tunggu sampai akhir, lalu bandingkan. "
-              f"Pastikan {p1}, tambahkan {p2}, dan jangan lupa {p3}. "
-              f"Menurutmu bagian mana yang paling penting? Tulis di komentar, lalu simpan contoh ini.")
-        caption = f"{kw} — {p1}, {p2}, dan {p3}. {q} Simpan contoh ini buat jualan berikutnya. #umkm #templatecanva #idekonten"
+        label = "11.00 \u2022 DEMO"
+        specs = [(kw + "?", "sudah rapi belum? jawabannya di akhir", "?", True),
+                 ("sebelum: polos", "pelanggan harus menebak sendiri", "SEBELUM", False),
+                 ("sesudah: jelas", p1, "SESUDAH", False),
+                 ("detail yang bekerja", p2, None, False),
+                 ("jangan lupa ini", p3, None, False),
+                 ("jadi, sudah rapi belum?", "kalau belum, mulai dari contoh ini", None, False)]
+        vo_main = (f"Coba cek {kw} jualanmu, sudah rapi belum? Tunggu sampai akhir, lalu bandingkan. "
+                   f"Pastikan {p1}, tambahkan {p2}, dan jangan lupa {p3}.")
+        caption = (f"{kw} \u2014 {p1}, {p2}, dan {p3}. {q} Komen '{keyword}' biar kukirim tautan template "
+                   f"gratisnya. #umkm #templatecanva #idekonten")
+        extra_end = None
     elif slot == 1:
-        label = "18.00 • PILIH A/B"
-        specs = [(kw + ": A atau B?", "pilih dulu sebelum jawabannya dibuka", "A  vs  B", "PILIH A ATAU B?"),
-                 ("pilihan A", p1, "A", None),
-                 ("pilihan B", p2, "B", None),
-                 ("3... 2... 1...", "sudah pilih? tahan jawabanmu", "?", "TEBAK DULU"),
-                 ("jawabannya: B", p3, "✓ B", "TEBAKANMU BENAR?"),
-                 ("kamu tim A atau B?", q, "SIMPAN", "TULIS DI KOMENTAR")]
-        vo = (f"{kw.capitalize()}, pilih A atau B? Pilihan A {p1}. Pilihan B {p2}. "
-              f"Tahan dulu, tebak mana yang lebih cepat dipahami pelanggan. Sudah? Jawabannya B, karena {p3}. "
-              f"Kamu tim A atau tim B? Tulis di komentar ya.")
-        caption = f"{kw} — A {p1}, B {p2}. Hasilnya {p3}. {q} Bagikan ke teman yang lagi bikin desain jualan. #umkm #canva #idekonten"
+        label = "18.00 \u2022 PILIH A/B"
+        specs = [None,  # frame 1 = A/B berdampingan (scene_ab_split)
+                 ("3... 2... 1...", "sudah pilih? tahan jawabanmu", "?", False),
+                 ("jawabannya: B", p3, "\u2713 B", False),
+                 ("skor tebakanmu?", "benar = 1 dari 1. tulis skormu!", "SKOR", False)]
+        # A/B wajib 12-18 dtk (riset): naskah pendek, skor ditanya di layar/kaption
+        vo_main = (f"{kw.capitalize()}, A atau B? A {p1}. B {p2}. "
+                   f"Tebak dulu! Jawabannya B, karena {p3}.")
+        caption = (f"{kw} \u2014 A {p1}, B {p2}. Hasilnya {p3}. {q} Komen '{keyword}' biar kukirim tautan "
+                   f"template gratisnya. #umkm #canva #idekonten")
+        extra_end = "tulis skormu di komentar"
     else:
-        label = "20.00 • SHOWCASE"
-        specs = [(kw, "tiga contoh, pilih favoritmu", None, "PILIH FAVORITMU"),
-                 ("nomor 1", p1, "1", None), ("nomor 2", p2, "2", None), ("nomor 3", p3, "3", "SUDAH PILIH?"),
-                 ("satu gaya, tiga kebutuhan", "warna konsisten, isi berbeda", None, None),
-                 ("nomor berapa pilihanmu?", "yang paling dekat dengan jualanmu", None, "TULIS NOMORNYA"),
-                 ("simpan buat nanti", q, "SIMPAN", "SIMPAN + BAGIKAN")]
-        vo = (f"Tiga contoh {kw}, pilih favoritmu. Nomor satu {p1}. Nomor dua {p2}. Nomor tiga {p3}. "
-              f"Pakai satu gaya yang konsisten supaya tokomu mudah dikenali. "
-              f"Nomor berapa yang paling kepakai buat tokomu? Tulis nomornya di komentar, lalu simpan video ini.")
-        caption = f"{kw}: 1) {p1}, 2) {p2}, 3) {p3}. {q} Simpan buat persiapan jualan berikutnya. #umkm #templatecanva #mockupkaos"
+        label = "20.00 \u2022 SHOWCASE"
+        specs = [(kw, "tiga contoh, pilih favoritmu", None, True),
+                 ("nomor 1", p1, "1", False), ("nomor 2", p2, "2", False), ("nomor 3", p3, "3", False),
+                 ("nomor berapa pilihanmu?", "yang paling dekat dengan jualanmu", None, False)]
+        vo_main = (f"Tiga contoh {kw}, pilih favoritmu. Nomor satu {p1}. Nomor dua {p2}. Nomor tiga {p3}. "
+                   f"Nomor berapa yang paling kepakai buat tokomu?")
+        caption = (f"{kw}: 1) {p1}, 2) {p2}, 3) {p3}. {q} Komen '{keyword}' biar kukirim tautan template "
+                   f"gratisnya. #umkm #templatecanva #mockupkaos")
+        extra_end = "tulis nomor favoritmu"
+    vo_close = f"Komen {keyword}, kukirim templatenya."
+    total_scenes = len(specs) + 1  # + kartu akhir kata kunci
     imgs = []
-    for i, (big, sub, badge, sticker) in enumerate(specs):
+    for i, spec in enumerate(specs):
+        if spec is None:
+            imgs.append(scene_ab_split(pal, idx + i, seri, label, kw, p1, p2, kind, subject,
+                                       keyword, (i + 1, total_scenes)))
+            continue
+        big, sub, badge, show_kw = spec
         k = kind if i not in (1, 2, 3) or slot != 2 else (kind + i) % 4
         subj = subject if slot != 2 or i == 0 else [p1, p2, p3][i-1].upper() if i in (1,2,3) else subject
         imgs.append(scene(pal, idx + i, seri, label, big, sub, k, subj, badge,
-                          sticker=sticker, progress=(i + 1, len(specs))))
+                          keyword=keyword if show_kw else None, progress=(i + 1, total_scenes)))
+    imgs.append(endcard(pal, idx + len(specs), seri, label, keyword,
+                        (total_scenes, total_scenes), extra=extra_end))
     return dict(idx=idx, day=day, slot=slot, date=date.isoformat(), keyword=kw,
-                title=kw.capitalize(), vo=vo, caption=caption, imgs=imgs)
+                keyword_komentar=keyword, pin_komentar=pin, tautan_hadiah=BLOG_URL,
+                title=kw.capitalize(), vo=vo_main + " " + vo_close,
+                vo_main=vo_main, vo_close=vo_close, caption=caption, imgs=imgs)
 _TTS = None
 def tts(text, path):
     """VO WAJIB Supertonic F2 persis ritme 20 video 3 (penilaian Disa 20 Des 2026:
@@ -176,49 +240,25 @@ def tts(text, path):
 def dur_of(path):
     r = subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",path],
                        capture_output=True, text=True); return float(r.stdout.strip())
-def music(path, seconds, seed):
-    """Musik latar orisinal lembut (penilaian Disa 20 Des 2026: musik lama akor sine
-    berkelanjutan mengganggu). Nada petik piano-like: harmonik meluruh eksponensial,
-    melodi pentatonik jarang, akor petik sangat pelan tiap 4 detik, lowpass satu kutub.
-    Tidak ada nada sine murni berkelanjutan; level rendah agar VO selalu di depan."""
-    import random
-    rng = random.Random(1000 + seed)
+def clicks(path, seconds, times):
+    """Klik UI halus orisinal pada transisi/reveal (riset 20 Des 2026: TANPA musik
+    latar, voice-first). Ledakan derau 45 ms ter-lowpass, sangat pelan (-30 dBFS),
+    tidak menusuk. Di luar klik = hening, VO satu-satunya suara."""
     sr = 48000; n = int(sr * seconds); out = np.zeros(n)
-    roots = [196.0, 220.0, 174.61, 164.81]  # G3 A3 F3 E3, bergeser per video
-    root = roots[seed % 4]
-    scale = [1.0, 9/8, 5/4, 3/2, 5/3, 2.0, 9/4]  # pentatonik mayor
-    def pluck(freq, start, amp, decay=2.4, dur=2.2):
-        s0 = int(start * sr); e0 = min(n, s0 + int(dur * sr))
-        if s0 >= e0: return
+    rng = np.random.default_rng(7)
+    for t in times:
+        s0 = int(t * sr); m = int(0.045 * sr); e0 = min(n, s0 + m)
+        if s0 >= e0: continue
         tt = np.arange(e0 - s0) / sr
-        tone = (np.sin(2*np.pi*freq*tt) * np.exp(-tt*decay)
-                + 0.32*np.sin(4*np.pi*freq*tt) * np.exp(-tt*decay*1.9)
-                + 0.10*np.sin(6*np.pi*freq*tt) * np.exp(-tt*decay*3.1))
-        attack = np.minimum(1.0, tt * 90)  # serangan 11 ms, tidak menusuk
-        out[s0:e0] += amp * tone * attack
-    # akor petik hangat sangat pelan tiap 4 detik (root + kwint + oktaf, meluruh)
-    t = 0.4
-    while t < seconds:
-        for m, a in [(0.5, 0.16), (0.75, 0.10), (1.0, 0.08)]:
-            pluck(root * m, t, a, decay=1.15, dur=3.6)
-        t += 4.0
-    # melodi jarang: ketuk 0,8 dtk, peluang bunyi 55%, langkah kecil di tangga nada
-    step = rng.randrange(len(scale)); t = 0.8
-    while t < seconds - 0.6:
-        if rng.random() < 0.55:
-            step = max(0, min(len(scale) - 1, step + rng.choice([-2, -1, -1, 0, 1, 1, 2])))
-            pluck(root * 2 * scale[step], t, 0.20, decay=2.6)
-        t += 0.8
-    # lowpass satu kutub ~2,8 kHz: buang kesan tajam/digital
-    alpha = 1 - math.exp(-2 * math.pi * 2800 / sr)
-    y = np.empty_like(out); acc = 0.0
-    for i in range(n):
-        acc += alpha * (out[i] - acc); y[i] = acc
-    peak = np.max(np.abs(y)) or 1.0
-    y *= 0.20 / peak  # puncak musik -14 dBFS sebelum ducking; jauh di bawah VO
-    fade = int(0.8 * sr)
-    y[:fade] *= np.linspace(0, 1, fade); y[-fade:] *= np.linspace(1, 0, fade)
-    stereo = np.stack([y, y * 0.97], axis=1)
+        burst = rng.standard_normal(e0 - s0) * np.exp(-tt * 90)
+        # lowpass satu kutub ~1,8 kHz agar klik tumpul, bukan tajam
+        alpha = 1 - math.exp(-2 * math.pi * 1800 / sr); acc = 0.0; y = np.empty_like(burst)
+        for i in range(len(burst)):
+            acc += alpha * (burst[i] - acc); y[i] = acc
+        out[s0:e0] += y
+    peak = np.max(np.abs(out)) or 1.0
+    out *= 0.032 / peak  # puncak klik -30 dBFS, jauh di bawah VO
+    stereo = np.stack([out, out], axis=1)
     with wave.open(path, "wb") as wf:
         wf.setnchannels(2); wf.setsampwidth(2); wf.setframerate(sr)
         wf.writeframes((stereo * 32767).astype(np.int16).tobytes())
@@ -228,8 +268,15 @@ def render_one(idx, outdir):
     name = f"{meta['date']}-stok{idx+1:02d}-{['demo','ab','showcase'][meta['slot']]}-{slug}.mp4"
     work = os.path.join(outdir, f"work{idx}"); os.makedirs(work, exist_ok=True)
     voice = "supertonic-F2-id-speed0.95"
-    vo_mp3 = os.path.join(work, "vo.wav"); tts(meta["vo"], vo_mp3)
-    vo_dur = dur_of(vo_mp3); total = max(15.0, min(25.0, vo_dur + 2.2))
+    vo_main = os.path.join(work, "vo-main.wav"); tts(meta["vo_main"], vo_main)
+    vo_close = os.path.join(work, "vo-close.wav"); tts(meta["vo_close"], vo_close)
+    main_dur, close_dur = dur_of(vo_main), dur_of(vo_close)
+    jeda = 0.35 if meta["slot"] == 1 else 0.5  # hening sebelum ajakan kunci (riset)
+    awal = 0.4 if meta["slot"] == 1 else 0.6
+    vo_dur = main_dur + jeda + close_dur
+    lo, hi = (12.0, 18.0) if meta["slot"] == 1 else (15.0, 25.0)  # A/B 12-18 dtk (riset)
+    total = max(lo, min(hi, vo_dur + 2.2))
+    if vo_dur + 1.2 > total: total = vo_dur + 1.2  # VO tidak pernah terpotong
     n = len(meta["imgs"]); seg = total/n
     clips = []
     for i, img in enumerate(meta["imgs"]):
@@ -243,19 +290,23 @@ def render_one(idx, outdir):
     open(lst, "w").write("".join(f"file '{os.path.abspath(c)}'\n" for c in clips))
     silent = os.path.join(work, "silent.mp4")
     subprocess.run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",lst,"-c","copy",silent], check=True)
-    mus = os.path.join(work, "music.wav"); music(mus, total, idx)
+    # klik pada tiap transisi adegan + awal kartu akhir; tanpa musik latar sama sekali
+    klik = os.path.join(work, "clicks.wav")
+    clicks(klik, total, [seg * i for i in range(1, n)])
     final = os.path.join(outdir, name)
-    filt = (f"[1:a]adelay=600|600,apad,atrim=0:{total},asplit=2[vo][vosc];"
-            f"[2:a]volume=0.55,afade=t=in:d=0.8,afade=t=out:st={total-1.4}:d=1.4[mus0];"
-            f"[mus0][vosc]sidechaincompress=threshold=0.015:ratio=9:attack=8:release=320[mus];"
-            f"[vo][mus]amix=inputs=2:duration=first:dropout_transition=0,"
-            f"loudnorm=I=-14.5:TP=-1.5:LRA=11[a]")
-    subprocess.run(["ffmpeg","-y","-v","error","-i",silent,"-i",vo_mp3,"-i",mus,
+    close_delay = int((awal + main_dur + jeda) * 1000)
+    filt = (f"[1:a]adelay={int(awal*1000)}|{int(awal*1000)}[vo1];[2:a]adelay={close_delay}|{close_delay}[vo2];"
+            f"[vo1][vo2]amix=inputs=2:duration=longest:dropout_transition=0[vo];"
+            f"[vo][3:a]amix=inputs=2:duration=longest:dropout_transition=0,"
+            f"apad,atrim=0:{total},loudnorm=I=-14.5:TP=-1.5:LRA=11[a]")
+    subprocess.run(["ffmpeg","-y","-v","error","-i",silent,"-i",vo_main,"-i",vo_close,"-i",klik,
         "-filter_complex",filt,"-map","0:v","-map","[a]","-t",str(total),
         "-c:v","copy","-c:a","aac","-b:a","160k","-ar","48000",final], check=True)
-    meta_out = {k: meta[k] for k in ("idx","day","slot","date","keyword","title","vo","caption")}
+    meta_out = {k: meta[k] for k in ("idx","day","slot","date","keyword","keyword_komentar",
+                                     "pin_komentar","tautan_hadiah","title","vo","caption")}
     meta_out.update(file=name, duration=round(dur_of(final),2), voice=voice,
-                    music="petik piano-like orisinal lembut + ducking VO, disintesis produce_stok.py (milik kantor, aman publik)")
+                    music="tanpa musik latar (voice-first, riset referensi 20 Des 2026); "
+                          "klik UI halus orisinal + jeda hening 0,5 dtk sebelum ajakan kata kunci")
     return meta_out
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--start", type=int, default=0)
@@ -265,6 +316,11 @@ def main():
         print(f"render {idx+1}/90", flush=True); results.append(render_one(idx, a.out))
     json.dump(results, open(os.path.join(a.out, "manifest.json"), "w"), ensure_ascii=False, indent=2)
     with open(os.path.join(a.out, "caption.md"), "w") as f:
-        for r in results: f.write(f"## {r['date']} slot {['11.00','18.00','20.00'][r['slot']]} — {r['title']}\n{r['caption']}\n\n")
+        for r in results:
+            f.write(f"## {r['date']} slot {['11.00','18.00','20.00'][r['slot']]} — {r['title']}\n"
+                    f"Caption: {r['caption']}\n"
+                    f"Kata kunci komentar: {r['keyword_komentar']}\n"
+                    f"Tautan hadiah (template gratis blog Mulaie): {r['tautan_hadiah']}\n"
+                    f"Pin komentar siap pakai: {r['pin_komentar']}\n\n")
     print(json.dumps(results, ensure_ascii=False))
 if __name__ == "__main__": main()
