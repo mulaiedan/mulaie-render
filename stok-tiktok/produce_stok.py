@@ -84,13 +84,26 @@ def visual(d, pal, subject, kind, cx=540, cy=900, scale=1.0, accent=None):
             pts.append((cx + r*math.cos(ang), cy + r*math.sin(ang)))
         d.polygon(pts, fill=accent, outline=(255,255,255))
         center(d, subject, cy-int(120*scale), font(int(66*scale)), (255,255,255), int(560*scale))
-def scene(pal, variant, seri, slot_label, big, sub, kind, subject, badge=None):
+def scene(pal, variant, seri, slot_label, big, sub, kind, subject, badge=None, sticker=None, progress=None):
     img, d = bg(pal, variant); header(d, pal, seri, slot_label)
+    if progress:  # bar kemajuan adegan: penonton tahu video berjalan ke mana
+        cur, tot = progress; bw = (W - 96 - (tot - 1) * 10) / tot
+        for i in range(tot):
+            x0 = 48 + i * (bw + 10)
+            d.rounded_rectangle([x0, 134, x0 + bw, 150], 8,
+                                fill=pal[0] if i < cur else (255, 255, 255, 170))
     y = center(d, big.upper(), 170, font(84), pal[0])
     visual(d, pal, subject, kind, cy=1010)
-    if badge:
+    if badge and not sticker:  # stiker menggantikan badge agar tidak bertumpuk
         d.rounded_rectangle([240, 1460, 840, 1560], 50, fill=pal[0])
         center(d, badge, 1484, font(52), (255,255,255), 560)
+    if sticker:  # stiker gaya polling/ajakan, miring sedikit seperti stiker TikTok
+        lay = Image.new("RGBA", (760, 120), (0,0,0,0)); ld = ImageDraw.Draw(lay)
+        tw = ld.textlength(sticker, font=font(46)); pw = min(740, tw + 90)
+        ld.rounded_rectangle([(760-pw)/2, 14, (760+pw)/2, 106], 46, fill=(255,255,255,245), outline=pal[0], width=6)
+        ld.text(((760-tw)/2, 32), sticker, font=font(46), fill=pal[0])
+        img.paste(lay.rotate(3, expand=True, resample=Image.BICUBIC), (160, 1400),
+                  lay.rotate(3, expand=True, resample=Image.BICUBIC))
     center(d, sub, 1610, font(52, False), (31,41,55), 920)
     return img
 def scenes_for(idx):
@@ -102,45 +115,46 @@ def scenes_for(idx):
     date = START_DATE + datetime.timedelta(days=day)
     if slot == 0:
         label = "11.00 • DEMO"
-        specs = [(kw, "hasilnya langsung kelihatan", None),
-                 ("sebelum: polos", "pelanggan harus menebak sendiri", "SEBELUM"),
-                 ("sesudah: jelas", p1, "SESUDAH"),
-                 ("detail yang bekerja", p2, None),
-                 ("jangan lupa ini", p3, None),
-                 ("siap dipakai jualan", "cetak, tempel, tampilkan", None),
-                 ("simpan contoh ini", q, "SIMPAN")]
-        vo = (f"{kw.capitalize()} bikin jualanmu terlihat rapi sejak pandangan pertama. "
-              f"Pastikan {p1}, lalu tambahkan {p2}. Jangan lupa {p3}, supaya pelanggan tidak perlu bertanya lagi. "
-              f"Simpan contoh ini untuk persiapan jualanmu berikutnya.")
+        specs = [(kw + "?", "sudah rapi belum? jawabannya di akhir", "?", "CEK PUNYAMU"),
+                 ("sebelum: polos", "pelanggan harus menebak sendiri", "SEBELUM", None),
+                 ("sesudah: jelas", p1, "SESUDAH", "BEDA BANGET KAN?"),
+                 ("detail yang bekerja", p2, None, None),
+                 ("jangan lupa ini", p3, None, "KETUK SIMPAN"),
+                 ("jadi, sudah rapi belum?", "kalau belum, mulai dari contoh ini", None, "TULIS DI KOMENTAR"),
+                 ("simpan contoh ini", q, "SIMPAN", "SIMPAN BUAT NANTI")]
+        vo = (f"Coba cek {kw} jualanmu, sudah rapi belum? Tunggu sampai akhir, lalu bandingkan. "
+              f"Pastikan {p1}, tambahkan {p2}, dan jangan lupa {p3}. "
+              f"Menurutmu bagian mana yang paling penting? Tulis di komentar, lalu simpan contoh ini.")
         caption = f"{kw} — {p1}, {p2}, dan {p3}. {q} Simpan contoh ini buat jualan berikutnya. #umkm #templatecanva #idekonten"
     elif slot == 1:
         label = "18.00 • PILIH A/B"
-        specs = [(kw + ": A atau B?", "pilih yang lebih kepakai", "A  vs  B"),
-                 ("pilihan A", p1, "A"),
-                 ("pilihan B", p2, "B"),
-                 ("mana yang dibaca pelanggan?", "tahan tiga detik, lalu putuskan", None),
-                 ("B lebih kuat", p3, "✓ B"),
-                 ("pakai untuk berikutnya", q, "SIMPAN")]
-        vo = (f"{kw.capitalize()}, pilih A atau B? Pilihan A biasanya {p1}. "
-              f"Pilihan B {p2}, dan hasilnya {p3}. Untuk jualan berikutnya, pakai yang paling cepat dipahami pelanggan. "
-              f"Kamu tim A atau tim B?")
+        specs = [(kw + ": A atau B?", "pilih dulu sebelum jawabannya dibuka", "A  vs  B", "PILIH A ATAU B?"),
+                 ("pilihan A", p1, "A", None),
+                 ("pilihan B", p2, "B", None),
+                 ("3... 2... 1...", "sudah pilih? tahan jawabanmu", "?", "TEBAK DULU"),
+                 ("jawabannya: B", p3, "✓ B", "TEBAKANMU BENAR?"),
+                 ("kamu tim A atau B?", q, "SIMPAN", "TULIS DI KOMENTAR")]
+        vo = (f"{kw.capitalize()}, pilih A atau B? Pilihan A {p1}. Pilihan B {p2}. "
+              f"Tahan dulu, tebak mana yang lebih cepat dipahami pelanggan. Sudah? Jawabannya B, karena {p3}. "
+              f"Kamu tim A atau tim B? Tulis di komentar ya.")
         caption = f"{kw} — A {p1}, B {p2}. Hasilnya {p3}. {q} Bagikan ke teman yang lagi bikin desain jualan. #umkm #canva #idekonten"
     else:
         label = "20.00 • SHOWCASE"
-        specs = [(kw, "tiga contoh siap pakai", None),
-                 ("nomor 1", p1, "1"), ("nomor 2", p2, "2"), ("nomor 3", p3, "3"),
-                 ("satu gaya, tiga kebutuhan", "warna konsisten, isi berbeda", None),
-                 ("siapkan minggu ini", "pilih yang paling dekat dengan jualanmu", None),
-                 ("simpan buat nanti", q, "SIMPAN")]
-        vo = (f"{kw.capitalize()} yang bisa kamu siapkan minggu ini. Nomor satu {p1}, nomor dua {p2}, "
-              f"dan nomor tiga {p3}. Pakai satu gaya yang konsisten supaya tokomu mudah dikenali. "
-              f"Nomor berapa yang paling kepakai buat tokomu?")
+        specs = [(kw, "tiga contoh, pilih favoritmu", None, "PILIH FAVORITMU"),
+                 ("nomor 1", p1, "1", None), ("nomor 2", p2, "2", None), ("nomor 3", p3, "3", "SUDAH PILIH?"),
+                 ("satu gaya, tiga kebutuhan", "warna konsisten, isi berbeda", None, None),
+                 ("nomor berapa pilihanmu?", "yang paling dekat dengan jualanmu", None, "TULIS NOMORNYA"),
+                 ("simpan buat nanti", q, "SIMPAN", "SIMPAN + BAGIKAN")]
+        vo = (f"Tiga contoh {kw}, pilih favoritmu. Nomor satu {p1}. Nomor dua {p2}. Nomor tiga {p3}. "
+              f"Pakai satu gaya yang konsisten supaya tokomu mudah dikenali. "
+              f"Nomor berapa yang paling kepakai buat tokomu? Tulis nomornya di komentar, lalu simpan video ini.")
         caption = f"{kw}: 1) {p1}, 2) {p2}, 3) {p3}. {q} Simpan buat persiapan jualan berikutnya. #umkm #templatecanva #mockupkaos"
     imgs = []
-    for i, (big, sub, badge) in enumerate(specs):
+    for i, (big, sub, badge, sticker) in enumerate(specs):
         k = kind if i not in (1, 2, 3) or slot != 2 else (kind + i) % 4
         subj = subject if slot != 2 or i == 0 else [p1, p2, p3][i-1].upper() if i in (1,2,3) else subject
-        imgs.append(scene(pal, idx + i, seri, label, big, sub, k, subj, badge))
+        imgs.append(scene(pal, idx + i, seri, label, big, sub, k, subj, badge,
+                          sticker=sticker, progress=(i + 1, len(specs))))
     return dict(idx=idx, day=day, slot=slot, date=date.isoformat(), keyword=kw,
                 title=kw.capitalize(), vo=vo, caption=caption, imgs=imgs)
 _TTS = None
@@ -163,28 +177,51 @@ def dur_of(path):
     r = subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",path],
                        capture_output=True, text=True); return float(r.stdout.strip())
 def music(path, seconds, seed):
-    sr = 48000; t = np.arange(int(sr*seconds))/sr
-    roots = [220.0, 174.61, 196.0, 164.81]
-    chords = [[1,1.25,1.5],[1,1.2,1.5],[1,1.25,1.5],[1,1.189,1.498]]
-    out = np.zeros_like(t); bar = 2.0
-    for i in range(int(seconds/bar)+1):
-        root = roots[(seed+i) % 4]; ch = chords[(seed+i) % 4]; s = int(i*bar*sr); e = min(len(t), int((i+1)*bar*sr))
-        if s >= e: break
-        tt = t[s:e]-t[s]
-        env = np.minimum(1, tt*4) * np.exp(-tt*0.55)
-        for m in ch:
-            out[s:e] += 0.16*np.sin(2*np.pi*root*m*tt)*env + 0.05*np.sin(4*np.pi*root*m*tt)*env
-        out[s:e] += 0.20*np.sin(2*np.pi*root/2*tt)*env
-        for j, m in enumerate([2, 2.5, 3, 2.5]):
-            ps = s + int(j*0.5*sr); pe = min(len(t), ps+int(0.45*sr))
-            if ps < pe:
-                pt = t[ps:pe]-t[ps]
-                out[ps:pe] += 0.11*np.sin(2*np.pi*root*m*pt)*np.exp(-pt*7)
-    out *= 0.55/max(1e-6, np.max(np.abs(out)))
-    stereo = np.stack([out, out*0.96], axis=1)
+    """Musik latar orisinal lembut (penilaian Disa 20 Des 2026: musik lama akor sine
+    berkelanjutan mengganggu). Nada petik piano-like: harmonik meluruh eksponensial,
+    melodi pentatonik jarang, akor petik sangat pelan tiap 4 detik, lowpass satu kutub.
+    Tidak ada nada sine murni berkelanjutan; level rendah agar VO selalu di depan."""
+    import random
+    rng = random.Random(1000 + seed)
+    sr = 48000; n = int(sr * seconds); out = np.zeros(n)
+    roots = [196.0, 220.0, 174.61, 164.81]  # G3 A3 F3 E3, bergeser per video
+    root = roots[seed % 4]
+    scale = [1.0, 9/8, 5/4, 3/2, 5/3, 2.0, 9/4]  # pentatonik mayor
+    def pluck(freq, start, amp, decay=2.4, dur=2.2):
+        s0 = int(start * sr); e0 = min(n, s0 + int(dur * sr))
+        if s0 >= e0: return
+        tt = np.arange(e0 - s0) / sr
+        tone = (np.sin(2*np.pi*freq*tt) * np.exp(-tt*decay)
+                + 0.32*np.sin(4*np.pi*freq*tt) * np.exp(-tt*decay*1.9)
+                + 0.10*np.sin(6*np.pi*freq*tt) * np.exp(-tt*decay*3.1))
+        attack = np.minimum(1.0, tt * 90)  # serangan 11 ms, tidak menusuk
+        out[s0:e0] += amp * tone * attack
+    # akor petik hangat sangat pelan tiap 4 detik (root + kwint + oktaf, meluruh)
+    t = 0.4
+    while t < seconds:
+        for m, a in [(0.5, 0.16), (0.75, 0.10), (1.0, 0.08)]:
+            pluck(root * m, t, a, decay=1.15, dur=3.6)
+        t += 4.0
+    # melodi jarang: ketuk 0,8 dtk, peluang bunyi 55%, langkah kecil di tangga nada
+    step = rng.randrange(len(scale)); t = 0.8
+    while t < seconds - 0.6:
+        if rng.random() < 0.55:
+            step = max(0, min(len(scale) - 1, step + rng.choice([-2, -1, -1, 0, 1, 1, 2])))
+            pluck(root * 2 * scale[step], t, 0.20, decay=2.6)
+        t += 0.8
+    # lowpass satu kutub ~2,8 kHz: buang kesan tajam/digital
+    alpha = 1 - math.exp(-2 * math.pi * 2800 / sr)
+    y = np.empty_like(out); acc = 0.0
+    for i in range(n):
+        acc += alpha * (out[i] - acc); y[i] = acc
+    peak = np.max(np.abs(y)) or 1.0
+    y *= 0.20 / peak  # puncak musik -14 dBFS sebelum ducking; jauh di bawah VO
+    fade = int(0.8 * sr)
+    y[:fade] *= np.linspace(0, 1, fade); y[-fade:] *= np.linspace(1, 0, fade)
+    stereo = np.stack([y, y * 0.97], axis=1)
     with wave.open(path, "wb") as wf:
         wf.setnchannels(2); wf.setsampwidth(2); wf.setframerate(sr)
-        wf.writeframes((stereo*32767).astype(np.int16).tobytes())
+        wf.writeframes((stereo * 32767).astype(np.int16).tobytes())
 def render_one(idx, outdir):
     meta = scenes_for(idx); os.makedirs(outdir, exist_ok=True)
     slug = meta["keyword"].replace(" ", "-")
@@ -208,8 +245,9 @@ def render_one(idx, outdir):
     subprocess.run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",lst,"-c","copy",silent], check=True)
     mus = os.path.join(work, "music.wav"); music(mus, total, idx)
     final = os.path.join(outdir, name)
-    filt = (f"[1:a]adelay=600|600,apad,atrim=0:{total}[vo];"
-            f"[2:a]volume=0.32,afade=t=in:d=0.6,afade=t=out:st={total-1.2}:d=1.2[mus];"
+    filt = (f"[1:a]adelay=600|600,apad,atrim=0:{total},asplit=2[vo][vosc];"
+            f"[2:a]volume=0.55,afade=t=in:d=0.8,afade=t=out:st={total-1.4}:d=1.4[mus0];"
+            f"[mus0][vosc]sidechaincompress=threshold=0.015:ratio=9:attack=8:release=320[mus];"
             f"[vo][mus]amix=inputs=2:duration=first:dropout_transition=0,"
             f"loudnorm=I=-14.5:TP=-1.5:LRA=11[a]")
     subprocess.run(["ffmpeg","-y","-v","error","-i",silent,"-i",vo_mp3,"-i",mus,
@@ -217,7 +255,7 @@ def render_one(idx, outdir):
         "-c:v","copy","-c:a","aac","-b:a","160k","-ar","48000",final], check=True)
     meta_out = {k: meta[k] for k in ("idx","day","slot","date","keyword","title","vo","caption")}
     meta_out.update(file=name, duration=round(dur_of(final),2), voice=voice,
-                    music="musik orisinal disintesis produce_stok.py (milik kantor, aman publik)")
+                    music="petik piano-like orisinal lembut + ducking VO, disintesis produce_stok.py (milik kantor, aman publik)")
     return meta_out
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--start", type=int, default=0)
