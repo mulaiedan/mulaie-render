@@ -1,0 +1,69 @@
+name: Hapus Artifact Stok Terunduh
+on:
+  push:
+    branches: [main]
+    paths:
+      - "stok-tiktok/terunduh.json"
+  workflow_dispatch:
+    inputs:
+      artifact_id:
+        description: "ID artifact yang sudah terunduh+terverifikasi (kosong = baca terunduh.json)"
+        required: false
+        default: ""
+permissions:
+  actions: write
+  contents: read
+concurrency:
+  group: hapus-artifact-terunduh
+  cancel-in-progress: false
+jobs:
+  hapus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hapus artifact tercantum penanda
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_ID: ${{ inputs.artifact_id }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          repo = os.environ["GITHUB_REPOSITORY"]
+          token = os.environ["GH_TOKEN"]
+          ids = []
+          if os.environ.get("INPUT_ID", "").strip():
+              ids = [int(os.environ["INPUT_ID"])]
+          else:
+              data = json.load(open("stok-tiktok/terunduh.json"))
+              ids = [int(x) for x in data.get("artifact_ids", [])]
+          print("Artifact untuk dihapus:", ids)
+          for aid in ids:
+              req = urllib.request.Request(
+                  f"https://api.github.com/repos/{repo}/actions/artifacts/{aid}",
+                  method="DELETE",
+                  headers={"Authorization": f"Bearer {token}",
+                           "Accept": "application/vnd.github+json",
+                           "X-GitHub-Api-Version": "2022-11-28"})
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as r:
+                      print(aid, "DELETE ->", r.status)
+              except urllib.error.HTTPError as e:
+                  if e.code == 404:
+                      print(aid, "sudah tidak ada (404), dianggap terhapus")
+                  else:
+                      raise
+          req = urllib.request.Request(
+              f"https://api.github.com/repos/{repo}/actions/artifacts?per_page=100",
+              headers={"Authorization": f"Bearer {token}",
+                       "Accept": "application/vnd.github+json",
+                       "X-GitHub-Api-Version": "2022-11-28"})
+          with urllib.request.urlopen(req, timeout=30) as r:
+              listing = json.load(r)
+          remaining = {a["id"] for a in listing.get("artifacts", []) if not a.get("expired")}
+          still = [aid for aid in ids if aid in remaining]
+          print("Sisa artifact aktif:", sorted(remaining))
+          if still:
+              raise SystemExit(f"Artifact masih ada sesudah DELETE: {still}")
+          print("Terverifikasi hilang:", ids)
+          PY
