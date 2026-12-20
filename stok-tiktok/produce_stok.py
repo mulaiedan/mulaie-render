@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Render batch stok TikTok @mulaiedan0 di GitHub Actions.
-Visual orisinal PIL, VO Supertonic F2 lang=id (persis ritme 20 produksi muse-chat-3;
-edge-tts/gTTS dinilai Disa robotic dan tidak lulus, jadi tidak dipakai).
+Visual orisinal PIL, VO Gemini 3.8 Flash TTS voice Charon (dipilih Disa 20 Des 2026
+19.02 WIB sesudah mendengar contoh AI Studio; edge-tts/gTTS/VoxCPM2/Kokoro/Supertonic
+dinilai robotic atau pengucapannya meleset, jadi tidak dipakai).
 Format riset referensi 20 Des 2026 (persetujuan Disa 18.06 WIB): TANPA musik latar
 (voice-first, hanya klik UI halus + jeda hening sebelum pertanyaan kunci), gerbang
 kata kunci komentar besar di frame pertama + kartu akhir ditukar tautan template
@@ -10,7 +11,7 @@ Pakai: python3 produce_stok.py --start 0 --count 6 --out out
 Indeks global 0..89: hari = idx//3, slot = idx%3 (0 demo 11.00, 1 A/B 18.00, 2 showcase 20.00).
 Periode stok 24 Des 2026 + hari.
 """
-import argparse, datetime, json, math, os, subprocess, sys, wave
+import argparse, base64, datetime, json, math, os, re, shutil, subprocess, sys, time, urllib.error, urllib.request, wave
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -221,22 +222,84 @@ def scenes_for(idx):
                 keyword_komentar=keyword, pin_komentar=pin, tautan_hadiah=BLOG_URL,
                 title=kw.capitalize(), vo=vo_main + " " + vo_close,
                 vo_main=vo_main, vo_close=vo_close, caption=caption, imgs=imgs)
-_TTS = None
+VOICE = "gemini-3.8-flash-tts-Charon"
+_TTS_CALLS = 0
+def fonetis(text):
+    """Naskah ditulis cara bacanya agar pengucapan tidak meleset (penilaian Disa
+    20 Des 2026): simbol jadi kata, singkatan dieja, jeda tanda baca jelas."""
+    t = text.replace(" + ", " dan ").replace("+", " dan ").replace(" & ", " dan ")
+    for abbr, baca in [("QR", "kiu ar"), ("HP", "ha pe"), ("UMKM", "u em ka em"),
+                       ("WA", "we a"), ("COD", "ce o de")]:
+        t = re.sub(rf"\b{abbr}\b", baca, t)
+    angka = {"0":"nol","1":"satu","2":"dua","3":"tiga","4":"empat","5":"lima",
+             "6":"enam","7":"tujuh","8":"delapan","9":"sembilan","10":"sepuluh"}
+    t = re.sub(r"\b(10|[0-9])\b", lambda m: angka[m.group(1)], t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return t
+def _bungkus_pcm(pcm, path, rate=24000):
+    """PCM mentah 16-bit mono dari Gemini dibungkus header WAV."""
+    with wave.open(path, "wb") as wf:
+        wf.setnchannels(1); wf.setsampwidth(2); wf.setframerate(rate)
+        wf.writeframes(pcm)
+def _simpan_audio(data_b64, path):
+    raw = base64.b64decode(data_b64)
+    if raw[:4] == b"RIFF":  # unary default: WAV lengkap berheader RIFF
+        open(path, "wb").write(raw)
+    else:  # PCM mentah audio/l16 24 kHz mono 16-bit
+        _bungkus_pcm(raw, path)
 def tts(text, path):
-    """VO WAJIB Supertonic F2 persis ritme 20 video 3 (penilaian Disa 20 Des 2026:
-    edge-tts/gTTS robotic, tidak lulus). Tanpa cadangan robotic: gagal = run gagal jelas."""
-    global _TTS
-    from supertonic import TTS
-    if _TTS is None:
-        _TTS = TTS(auto_download=True)
-    style = _TTS.get_voice_style(voice_name="F2")
-    wav, duration = _TTS.synthesize(text, voice_style=style, lang="id",
-                                    speed=0.95, silence_duration=0.15)
-    _TTS.save_audio(wav, path)
+    """VO WAJIB Gemini 3.8 Flash TTS voice Charon (pilihan Disa 20 Des 2026).
+    REST resmi v1beta interactions (bentuk 3.8 beda dari 2.5: speech_config
+    berupa [{"voice": ...}], audio di steps[].content[].data, unary = WAV RIFF).
+    Satu request per video demi kuota free tier. Tanpa cadangan VO lain:
+    gagal/kuota habis = run gagal jelas, tidak jatuh diam-diam."""
+    global _TTS_CALLS
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        raise RuntimeError("GEMINI_API_KEY kosong: secret repo belum terpasang, VO Charon tidak bisa dibuat")
+    if _TTS_CALLS:  # jaga laju free tier (perkiraan 3 request/menit)
+        time.sleep(22)
+    _TTS_CALLS += 1
+    body = json.dumps({
+        "model": "gemini-3.8-flash-tts",
+        "input": [{"type": "user_input", "content": [{
+            "type": "text", "text": fonetis(text),
+            "annotations": [{"type": "speech_metadata",
+                             "style": "warm, friendly and energetic Indonesian narration, natural pace"}]}]}],
+        "response_format": {"type": "audio"},
+        "generation_config": {"speech_config": [{"voice": "Charon"}]},
+    }).encode()
+    req = urllib.request.Request(
+        "https://generativelanguage.googleapis.com/v1beta/interactions", data=body,
+        headers={"x-goog-api-key": key, "Content-Type": "application/json"}, method="POST")
+    for coba in range(3):  # awal + maks 2x ulang jeda panjang, khusus 429/5xx
+        try:
+            with urllib.request.urlopen(req, timeout=180) as r:
+                resp = json.load(r)
+            break
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode(errors="replace")[:300]
+            if e.code == 429 and coba < 2:
+                jeda = 70 * (coba + 1)
+                print(f"Gemini 429 kuota/laju, tunggu {jeda} dtk lalu coba lagi ({coba+1}/2)", flush=True)
+                time.sleep(jeda); continue
+            if e.code >= 500 and coba < 2:
+                time.sleep(30 * (coba + 1)); continue
+            raise RuntimeError(f"Gemini TTS gagal HTTP {e.code}: {detail}") from e
+    data = None
+    for step in resp.get("steps", []):
+        for c in step.get("content", []):
+            if c.get("type") == "audio" and c.get("data"):
+                data = c["data"]  # ambil blok audio terakhir
+    if not data:  # bentuk generateContent lama, bila API menjawab begitu
+        try:
+            data = resp["candidates"][0]["content"]["parts"][0]["inlineData"]["data"]
+        except (KeyError, IndexError, TypeError):
+            raise RuntimeError(f"Gemini TTS: audio tidak ditemukan di respons: {str(resp)[:300]}")
+    _simpan_audio(data, path)
     if not os.path.exists(path) or os.path.getsize(path) < 10000:
-        raise RuntimeError("VO Supertonic F2 menghasilkan berkas kosong/kecil")
-    dur = float(duration[0]) if hasattr(duration, "__len__") else float(duration)
-    print(f"VO Supertonic F2 ok, durasi sintesis {dur:.2f} dtk", flush=True)
+        raise RuntimeError("VO Gemini Charon menghasilkan berkas kosong/kecil")
+    print(f"VO Gemini Charon ok (request ke-{_TTS_CALLS})", flush=True)
 def dur_of(path):
     r = subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",path],
                        capture_output=True, text=True); return float(r.stdout.strip())
@@ -267,13 +330,18 @@ def render_one(idx, outdir):
     slug = meta["keyword"].replace(" ", "-")
     name = f"{meta['date']}-stok{idx+1:02d}-{['demo','ab','showcase'][meta['slot']]}-{slug}.mp4"
     work = os.path.join(outdir, f"work{idx}"); os.makedirs(work, exist_ok=True)
-    voice = "supertonic-F2-id-speed0.95"
-    vo_main = os.path.join(work, "vo-main.wav"); tts(meta["vo_main"], vo_main)
-    vo_close = os.path.join(work, "vo-close.wav"); tts(meta["vo_close"], vo_close)
-    main_dur, close_dur = dur_of(vo_main), dur_of(vo_close)
-    jeda = 0.35 if meta["slot"] == 1 else 0.5  # hening sebelum ajakan kunci (riset)
+    voice = VOICE
+    # Satu request Gemini per video (kuota free tier): jeda hening sebelum ajakan
+    # kata kunci ditulis sebagai elipsis di naskah, bukan dua berkas terpisah.
+    vo_file = os.path.join(work, "vo.wav")
+    naskah_vo = fonetis(meta["vo_main"] + " ... " + meta["vo_close"])
+    tts(naskah_vo, vo_file)
+    # Berkas VO ikut artifact agar masuk bank database audio Charon lokal
+    # sesudah unduh, tanpa generate ulang (keputusan Disa 20 Des 2026).
+    vo_name = name[:-4] + "-vo.wav"
+    shutil.copyfile(vo_file, os.path.join(outdir, vo_name))
     awal = 0.4 if meta["slot"] == 1 else 0.6
-    vo_dur = main_dur + jeda + close_dur
+    vo_dur = dur_of(vo_file)
     lo, hi = (12.0, 18.0) if meta["slot"] == 1 else (15.0, 25.0)  # A/B 12-18 dtk (riset)
     total = max(lo, min(hi, vo_dur + 2.2))
     if vo_dur + 1.2 > total: total = vo_dur + 1.2  # VO tidak pernah terpotong
@@ -294,19 +362,19 @@ def render_one(idx, outdir):
     klik = os.path.join(work, "clicks.wav")
     clicks(klik, total, [seg * i for i in range(1, n)])
     final = os.path.join(outdir, name)
-    close_delay = int((awal + main_dur + jeda) * 1000)
-    filt = (f"[1:a]adelay={int(awal*1000)}|{int(awal*1000)}[vo1];[2:a]adelay={close_delay}|{close_delay}[vo2];"
-            f"[vo1][vo2]amix=inputs=2:duration=longest:dropout_transition=0[vo];"
-            f"[vo][3:a]amix=inputs=2:duration=longest:dropout_transition=0,"
+    filt = (f"[1:a]adelay={int(awal*1000)}|{int(awal*1000)}[vo];"
+            f"[vo][2:a]amix=inputs=2:duration=longest:dropout_transition=0,"
             f"apad,atrim=0:{total},loudnorm=I=-14.5:TP=-1.5:LRA=11[a]")
-    subprocess.run(["ffmpeg","-y","-v","error","-i",silent,"-i",vo_main,"-i",vo_close,"-i",klik,
+    subprocess.run(["ffmpeg","-y","-v","error","-i",silent,"-i",vo_file,"-i",klik,
         "-filter_complex",filt,"-map","0:v","-map","[a]","-t",str(total),
         "-c:v","copy","-c:a","aac","-b:a","160k","-ar","48000",final], check=True)
     meta_out = {k: meta[k] for k in ("idx","day","slot","date","keyword","keyword_komentar",
                                      "pin_komentar","tautan_hadiah","title","vo","caption")}
-    meta_out.update(file=name, duration=round(dur_of(final),2), voice=voice,
+    meta_out.update(file=name, vo_file=vo_name, naskah_vo=naskah_vo,
+                    vo_duration=round(vo_dur,2),
+                    duration=round(dur_of(final),2), voice=voice,
                     music="tanpa musik latar (voice-first, riset referensi 20 Des 2026); "
-                          "klik UI halus orisinal + jeda hening 0,5 dtk sebelum ajakan kata kunci")
+                          "klik UI halus orisinal + jeda sebelum ajakan kata kunci")
     return meta_out
 def main():
     ap = argparse.ArgumentParser(); ap.add_argument("--start", type=int, default=0)
