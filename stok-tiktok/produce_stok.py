@@ -300,6 +300,17 @@ def tts(text, path):
     if not os.path.exists(path) or os.path.getsize(path) < 10000:
         raise RuntimeError("VO Gemini Charon menghasilkan berkas kosong/kecil")
     print(f"VO Gemini Charon ok (request ke-{_TTS_CALLS})", flush=True)
+def run_ffmpeg(args, label, timeout=240):
+    """ffmpeg selalu -nostdin + stdin tertutup + timeout keras per tahap.
+    Run 50629652303 timeout 55 menit sesudah 6 VO Gemini ok; tahap visual/final
+    tidak boleh menggantung tanpa batas. Timing tiap tahap dicetak ke log."""
+    t0 = time.time()
+    try:
+        subprocess.run(["ffmpeg","-nostdin"] + args, check=True,
+                       stdin=subprocess.DEVNULL, timeout=timeout)
+    except subprocess.TimeoutExpired as e:
+        raise RuntimeError(f"ffmpeg tahap {label} timeout {timeout} dtk") from e
+    print(f"  ffmpeg {label}: {time.time()-t0:.1f} dtk", flush=True)
 def dur_of(path):
     r = subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",path],
                        capture_output=True, text=True); return float(r.stdout.strip())
@@ -351,23 +362,28 @@ def render_one(idx, outdir):
         p = os.path.join(work, f"s{i}.png"); img.save(p)
         c = os.path.join(work, f"c{i}.mp4"); clips.append(c)
         zoom = "min(zoom+0.0012,1.09)" if i % 2 == 0 else "max(1.09-0.0012*on,1.0)"
-        subprocess.run(["ffmpeg","-y","-v","error","-loop","1","-i",p,
-            "-vf",f"scale=1620:2880,zoompan=z='{zoom}':d={int(seg*30)}:s=1080x1920:fps=30",
-            "-t",str(seg),"-c:v","libx264","-pix_fmt","yuv420p","-r","30",c], check=True)
+        # preset medium 1080x1920 = ~5 dtk/adegan lokal; veryfast crf20 ~2x
+        # lebih cepat ukuran mirip. Scale 1350 cukup untuk zoom maks 1.09.
+        run_ffmpeg(["-y","-v","error","-loop","1","-i",p,
+            "-vf",f"scale=1350:2400,zoompan=z='{zoom}':d={int(seg*30)}:s=1080x1920:fps=30",
+            "-t",str(seg),"-c:v","libx264","-preset","veryfast","-crf","20",
+            "-pix_fmt","yuv420p","-r","30",c], f"adegan {i}")
     lst = os.path.join(work, "list.txt")
     open(lst, "w").write("".join(f"file '{os.path.abspath(c)}'\n" for c in clips))
     silent = os.path.join(work, "silent.mp4")
-    subprocess.run(["ffmpeg","-y","-v","error","-f","concat","-safe","0","-i",lst,"-c","copy",silent], check=True)
+    run_ffmpeg(["-y","-v","error","-f","concat","-safe","0","-i",lst,"-c","copy",silent], "concat")
     # klik pada tiap transisi adegan + awal kartu akhir; tanpa musik latar sama sekali
     klik = os.path.join(work, "clicks.wav")
     clicks(klik, total, [seg * i for i in range(1, n)])
     final = os.path.join(outdir, name)
+    # TANPA apad: apad = stream silence tak berujung di depan loudnorm,
+    # tersangka macet final. Klik berdurasi persis total jadi acuan amix.
     filt = (f"[1:a]adelay={int(awal*1000)}|{int(awal*1000)}[vo];"
-            f"[vo][2:a]amix=inputs=2:duration=longest:dropout_transition=0,"
-            f"apad,atrim=0:{total},loudnorm=I=-14.5:TP=-1.5:LRA=11[a]")
-    subprocess.run(["ffmpeg","-y","-v","error","-i",silent,"-i",vo_file,"-i",klik,
+            f"[2:a][vo]amix=inputs=2:duration=first:dropout_transition=0,"
+            f"atrim=0:{total},asetpts=PTS-STARTPTS,loudnorm=I=-14.5:TP=-1.5:LRA=11[a]")
+    run_ffmpeg(["-y","-v","error","-i",silent,"-i",vo_file,"-i",klik,
         "-filter_complex",filt,"-map","0:v","-map","[a]","-t",str(total),
-        "-c:v","copy","-c:a","aac","-b:a","160k","-ar","48000",final], check=True)
+        "-c:v","copy","-c:a","aac","-b:a","160k","-ar","48000",final], "final")
     meta_out = {k: meta[k] for k in ("idx","day","slot","date","keyword","keyword_komentar",
                                      "pin_komentar","tautan_hadiah","title","vo","caption")}
     meta_out.update(file=name, vo_file=vo_name, naskah_vo=naskah_vo,
