@@ -142,9 +142,58 @@ def scenes_for(idx):
         imgs.append(scene(pal, idx + i, seri, label, big, sub, k, subj, badge))
     return dict(idx=idx, day=day, slot=slot, date=date.isoformat(), keyword=kw,
                 title=kw.capitalize(), vo=vo, caption=caption, imgs=imgs)
+def _gtts_id(text, path):
+    """Cadangan VO Bahasa Indonesia via endpoint TTS Google Translate (stdlib saja).
+    Dipakai bila edge-tts ditolak/gagal dari IP runner GitHub."""
+    import re, urllib.parse, urllib.request
+    chunks, cur = [], ""
+    for sent in re.split(r"(?<=[.!?])\s+", text):
+        while len(sent) > 180:
+            cut = sent.rfind(" ", 0, 180); chunks.append(sent[:cut]); sent = sent[cut+1:]
+        if len(cur) + len(sent) + 1 > 180 and cur:
+            chunks.append(cur); cur = sent
+        else:
+            cur = (cur + " " + sent).strip()
+    if cur: chunks.append(cur)
+    data = b""
+    for i, ch in enumerate(chunks):
+        q = urllib.parse.urlencode({"ie": "UTF-8", "client": "tw-ob", "tl": "id",
+                                    "q": ch, "total": len(chunks), "idx": i, "textlen": len(ch)})
+        req = urllib.request.Request(
+            "https://translate.google.com/translate_tts?" + q,
+            headers={"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            data += r.read()
+    if len(data) < 10000:
+        raise RuntimeError(f"gTTS cadangan menghasilkan berkas terlalu kecil: {len(data)} byte")
+    with open(path, "wb") as f:
+        f.write(data)
+
 async def tts(text, path, voice):
-    import edge_tts
-    await edge_tts.Communicate(text, voice, rate="+8%").save(path)
+    """VO utama edge-tts (3x coba), cadangan gTTS Indonesia. Gagal total = error jelas."""
+    errors = []
+    try:
+        import edge_tts
+        for attempt in range(3):
+            try:
+                await edge_tts.Communicate(text, voice, rate="+8%").save(path)
+                if os.path.getsize(path) > 10000:
+                    print(f"VO edge-tts {voice} ok (percobaan {attempt+1})", flush=True)
+                    return
+                errors.append(f"edge-tts percobaan {attempt+1}: berkas kosong/kecil")
+            except Exception as e:
+                errors.append(f"edge-tts percobaan {attempt+1}: {type(e).__name__}: {e}")
+            await asyncio.sleep(5 * (attempt + 1))
+    except Exception as e:
+        errors.append(f"impor edge_tts gagal: {type(e).__name__}: {e}")
+    print("edge-tts gagal, pakai cadangan gTTS id. " + " | ".join(errors), flush=True)
+    try:
+        _gtts_id(text, path)
+        print("VO cadangan gTTS id ok", flush=True)
+        return
+    except Exception as e:
+        errors.append(f"gTTS cadangan: {type(e).__name__}: {e}")
+    raise RuntimeError("Semua jalur VO gagal: " + " | ".join(errors))
 def dur_of(path):
     r = subprocess.run(["ffprobe","-v","error","-show_entries","format=duration","-of","csv=p=0",path],
                        capture_output=True, text=True); return float(r.stdout.strip())
