@@ -181,8 +181,8 @@ def scenes_for(idx):
                  ("detail yang bekerja", p2, None, False),
                  ("jangan lupa ini", p3, None, False),
                  ("jadi, sudah rapi belum?", "kalau belum, mulai dari contoh ini", None, False)]
-        vo_main = (f"Coba lihat {kw} ini, sudah kepakai belum? Tunggu sampai akhir, lalu bandingkan. "
-                   f"Pastikan {p1}, tambahkan {p2}, dan jangan lupa {p3}.")
+        vo_main = (f"{kw.capitalize()}, sudah rapi belum? Pastikan {p1}, "
+                   f"tambahkan {p2}, jangan lupa {p3}.")
         caption = (f"{kw} \u2014 {p1}, {p2}, dan {p3}. {q} Komen '{keyword}' atau langsung unduh gratis "
                    f"di web Mulaie: {artikel_url} #umkm #templatecanva #idekonten")
         extra_end = None
@@ -203,15 +203,16 @@ def scenes_for(idx):
         specs = [(kw, "tiga contoh, pilih favoritmu", None, True),
                  ("nomor 1", p1, "1", False), ("nomor 2", p2, "2", False), ("nomor 3", p3, "3", False),
                  ("nomor berapa pilihanmu?", "yang paling dekat dengan jualanmu", None, False)]
-        vo_main = (f"Tiga contoh {kw}, pilih favoritmu. Nomor satu {p1}. Nomor dua {p2}. Nomor tiga {p3}. "
-                   f"Nomor berapa yang paling kepakai buat tokomu?")
+        vo_main = (f"Tiga contoh {kw}. Satu, {p1}. Dua, {p2}. Tiga, {p3}. "
+                   f"Nomor berapa pilihanmu?")
         caption = (f"{kw}: 1) {p1}, 2) {p2}, 3) {p3}. {q} Komen '{keyword}' atau langsung unduh gratis "
                    f"di web Mulaie: {artikel_url} #umkm #templatecanva #mockupkaos")
         extra_end = "tulis nomor favoritmu"
     # Penutup wajib aturan Disa 21 Des 2026: ajakan kunjungi web + unduh.
     # Domain ditulis fonetis agar Charon membacanya jelas.
-    vo_close = (f"Komen {keyword}, kukirim templatenya. Atau kunjungi lupan titik web titik id, "
-                f"unduh gratis template dan file-nya di web Mulaie.")
+    # Ringkas (21 Des): penutup lama membuat 2/6 video >25 dtk. Target total
+    # naskah <=44 kata agar durasi <=24 dtk pada laju Charon ~2,2 kata/dtk.
+    vo_close = f"Komen {keyword}, atau unduh gratis di lupan titik web titik id."
     total_scenes = len(specs) + 1  # + kartu akhir kata kunci
     imgs = []
     for i, spec in enumerate(specs):
