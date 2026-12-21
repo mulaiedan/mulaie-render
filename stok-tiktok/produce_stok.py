@@ -237,7 +237,7 @@ _TTS_CALLS = 0
 # Rotasi multi-akun (keputusan Disa 21 Des 2026): kuota free tier terbukti
 # 10 request/hari/akun (429 run 50713259597). Key dibaca dari env berurutan;
 # manifest hanya mencatat label key-1/key-2/..., tidak pernah nilainya.
-_KEY_ENV = ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4"]
+_KEY_ENV = ["GEMINI_API_KEY"] + [f"GEMINI_API_KEY_{i}" for i in range(2, 11)]
 _KEYS = None        # [(label, nilai)] yang terisi, nilai duplikat dibuang
 _KEY_IDX = 0        # pointer key aktif, bertahan antar-video dalam satu run
 _KEYS_HABIS = set() # label yang kena 429 kuota harian pada run ini
@@ -332,7 +332,7 @@ def tts(text, path):
         if label_ok: break
     if resp is None:
         raise RuntimeError(f"Gemini TTS: kuota harian semua key habis ({', '.join(sorted(_KEYS_HABIS))}); "
-                           "tambah secret GEMINI_API_KEY_2/3/4 atau tunggu reset kuota")
+                           "tambah secret GEMINI_API_KEY_2..GEMINI_API_KEY_10 atau tunggu reset kuota")
     data = None
     for step in resp.get("steps", []):
         for c in step.get("content", []):
