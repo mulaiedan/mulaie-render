@@ -113,9 +113,13 @@ def scene(pal, variant, seri, slot_label, big, sub, kind, subject, badge=None, k
     return img
 
 BLOG_URL = "https://www.lupan.web.id/"
+# Artikel pasangan ada di katalog.py per topik (nama + URL terverifikasi/None).
 def keyword_for(kw, day):
     k = kw.lower()
-    if "ramadan" in k or "berbuka" in k: return "RAMADAN"
+    if "kalender" in k: return "KALENDER"
+    if "imsakiyah" in k or "ramadan" in k or "berbuka" in k: return "RAMADAN"
+    if "mockup" in k: return "MOCKUP"
+    if "amplop" in k: return "AMPLOP"
     if "lebaran" in k or "hampers" in k: return "LEBARAN"
     return ["MAU", "TEMPLATE", "UMKM"][day % 3]
 def chip(d, cx, y, text, pal, fill=None):
@@ -161,13 +165,14 @@ def endcard(pal, variant, seri, label, keyword, progress, extra=None):
 def scenes_for(idx):
     day, slot = idx // 3, idx % 3
     entry = [DEMO, AB, SHOW][slot][day]
-    kw, subject, p1, p2, p3, q = entry
+    kw, subject, p1, p2, p3, q, artikel_nama, artikel_url_entry = entry
     pal = PALETTES[(day + slot*3) % len(PALETTES)]
     seri = f"STOK #{idx+1:02d}"; kind = (day + slot) % 4
     date = START_DATE + datetime.timedelta(days=day)
     keyword = keyword_for(kw, day)
-    pin = (f"Komen '{keyword}' dan ambil template gratisnya di sini: {BLOG_URL} "
-           f"(daftar template gratis Mulaie, pilih yang cocok buat tokomu)")
+    artikel_url = artikel_url_entry or BLOG_URL
+    pin = (f"Komen '{keyword}' dan unduh template gratisnya di sini: {artikel_url} "
+           f"({artikel_nama} di web Mulaie)")
     if slot == 0:
         label = "11.00 \u2022 DEMO"
         specs = [(kw + "?", "sudah rapi belum? jawabannya di akhir", "?", True),
@@ -176,10 +181,10 @@ def scenes_for(idx):
                  ("detail yang bekerja", p2, None, False),
                  ("jangan lupa ini", p3, None, False),
                  ("jadi, sudah rapi belum?", "kalau belum, mulai dari contoh ini", None, False)]
-        vo_main = (f"Coba cek {kw} jualanmu, sudah rapi belum? Tunggu sampai akhir, lalu bandingkan. "
+        vo_main = (f"Coba lihat {kw} ini, sudah kepakai belum? Tunggu sampai akhir, lalu bandingkan. "
                    f"Pastikan {p1}, tambahkan {p2}, dan jangan lupa {p3}.")
-        caption = (f"{kw} \u2014 {p1}, {p2}, dan {p3}. {q} Komen '{keyword}' biar kukirim tautan template "
-                   f"gratisnya. #umkm #templatecanva #idekonten")
+        caption = (f"{kw} \u2014 {p1}, {p2}, dan {p3}. {q} Komen '{keyword}' atau langsung unduh gratis "
+                   f"di web Mulaie: {artikel_url} #umkm #templatecanva #idekonten")
         extra_end = None
     elif slot == 1:
         label = "18.00 \u2022 PILIH A/B"
@@ -190,8 +195,8 @@ def scenes_for(idx):
         # A/B wajib 12-18 dtk (riset): naskah pendek, skor ditanya di layar/kaption
         vo_main = (f"{kw.capitalize()}, A atau B? A {p1}. B {p2}. "
                    f"Tebak dulu! Jawabannya B, karena {p3}.")
-        caption = (f"{kw} \u2014 A {p1}, B {p2}. Hasilnya {p3}. {q} Komen '{keyword}' biar kukirim tautan "
-                   f"template gratisnya. #umkm #canva #idekonten")
+        caption = (f"{kw} \u2014 A {p1}, B {p2}. Hasilnya {p3}. {q} Komen '{keyword}' atau langsung unduh "
+                   f"gratis di web Mulaie: {artikel_url} #umkm #canva #idekonten")
         extra_end = "tulis skormu di komentar"
     else:
         label = "20.00 \u2022 SHOWCASE"
@@ -200,10 +205,13 @@ def scenes_for(idx):
                  ("nomor berapa pilihanmu?", "yang paling dekat dengan jualanmu", None, False)]
         vo_main = (f"Tiga contoh {kw}, pilih favoritmu. Nomor satu {p1}. Nomor dua {p2}. Nomor tiga {p3}. "
                    f"Nomor berapa yang paling kepakai buat tokomu?")
-        caption = (f"{kw}: 1) {p1}, 2) {p2}, 3) {p3}. {q} Komen '{keyword}' biar kukirim tautan template "
-                   f"gratisnya. #umkm #templatecanva #mockupkaos")
+        caption = (f"{kw}: 1) {p1}, 2) {p2}, 3) {p3}. {q} Komen '{keyword}' atau langsung unduh gratis "
+                   f"di web Mulaie: {artikel_url} #umkm #templatecanva #mockupkaos")
         extra_end = "tulis nomor favoritmu"
-    vo_close = f"Komen {keyword}, kukirim templatenya."
+    # Penutup wajib aturan Disa 21 Des 2026: ajakan kunjungi web + unduh.
+    # Domain ditulis fonetis agar Charon membacanya jelas.
+    vo_close = (f"Komen {keyword}, kukirim templatenya. Atau kunjungi lupan titik web titik id, "
+                f"unduh gratis template dan file-nya di web Mulaie.")
     total_scenes = len(specs) + 1  # + kartu akhir kata kunci
     imgs = []
     for i, spec in enumerate(specs):
@@ -219,7 +227,8 @@ def scenes_for(idx):
     imgs.append(endcard(pal, idx + len(specs), seri, label, keyword,
                         (total_scenes, total_scenes), extra=extra_end))
     return dict(idx=idx, day=day, slot=slot, date=date.isoformat(), keyword=kw,
-                keyword_komentar=keyword, pin_komentar=pin, tautan_hadiah=BLOG_URL,
+                keyword_komentar=keyword, pin_komentar=pin, tautan_hadiah=artikel_url,
+                artikel_url=artikel_url, artikel_nama=artikel_nama,
                 title=kw.capitalize(), vo=vo_main + " " + vo_close,
                 vo_main=vo_main, vo_close=vo_close, caption=caption, imgs=imgs)
 VOICE = "gemini-3.8-flash-tts-Charon"
@@ -385,7 +394,8 @@ def render_one(idx, outdir):
         "-filter_complex",filt,"-map","0:v","-map","[a]","-t",str(total),
         "-c:v","copy","-c:a","aac","-b:a","160k","-ar","48000",final], "final")
     meta_out = {k: meta[k] for k in ("idx","day","slot","date","keyword","keyword_komentar",
-                                     "pin_komentar","tautan_hadiah","title","vo","caption")}
+                                     "pin_komentar","tautan_hadiah","artikel_url","artikel_nama",
+                                     "title","vo","caption")}
     meta_out.update(file=name, vo_file=vo_name, naskah_vo=naskah_vo,
                     vo_duration=round(vo_dur,2),
                     duration=round(dur_of(final),2), voice=voice,
@@ -404,7 +414,7 @@ def main():
             f.write(f"## {r['date']} slot {['11.00','18.00','20.00'][r['slot']]} — {r['title']}\n"
                     f"Caption: {r['caption']}\n"
                     f"Kata kunci komentar: {r['keyword_komentar']}\n"
-                    f"Tautan hadiah (template gratis blog Mulaie): {r['tautan_hadiah']}\n"
+                    f"Artikel pasangan (unduh gratis di web Mulaie): {r['artikel_nama']} — {r['artikel_url']}\n"
                     f"Pin komentar siap pakai: {r['pin_komentar']}\n\n")
     print(json.dumps(results, ensure_ascii=False))
 if __name__ == "__main__": main()
