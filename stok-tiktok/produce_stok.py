@@ -234,6 +234,22 @@ def scenes_for(idx):
                 vo_main=vo_main, vo_close=vo_close, caption=caption, imgs=imgs)
 VOICE = "gemini-3.8-flash-tts-Charon"
 _TTS_CALLS = 0
+# Rotasi multi-akun (keputusan Disa 21 Des 2026): kuota free tier terbukti
+# 10 request/hari/akun (429 run 50713259597). Key dibaca dari env berurutan;
+# manifest hanya mencatat label key-1/key-2/..., tidak pernah nilainya.
+_KEY_ENV = ["GEMINI_API_KEY", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3", "GEMINI_API_KEY_4"]
+_KEYS = None        # [(label, nilai)] yang terisi, nilai duplikat dibuang
+_KEY_IDX = 0        # pointer key aktif, bertahan antar-video dalam satu run
+_KEYS_HABIS = set() # label yang kena 429 kuota harian pada run ini
+def _daftar_key():
+    global _KEYS
+    if _KEYS is None:
+        _KEYS, terlihat = [], set()
+        for i, nama in enumerate(_KEY_ENV, 1):
+            nilai = os.environ.get(nama, "").strip()
+            if nilai and nilai not in terlihat:
+                terlihat.add(nilai); _KEYS.append((f"key-{i}", nilai))
+    return _KEYS
 def fonetis(text):
     """Naskah ditulis cara bacanya agar pengucapan tidak meleset (penilaian Disa
     20 Des 2026): simbol jadi kata, singkatan dieja, jeda tanda baca jelas."""
@@ -257,19 +273,26 @@ def _simpan_audio(data_b64, path):
         open(path, "wb").write(raw)
     else:  # PCM mentah audio/l16 24 kHz mono 16-bit
         _bungkus_pcm(raw, path)
+def _kuota_harian(detail):
+    """429 kuota harian (bukan laju per menit): pesan menyebut per day/daily
+    atau retry dalam hitungan jam. Key seperti itu langsung ditinggalkan."""
+    d = detail.lower()
+    return "per day" in d or "daily" in d or bool(re.search(r"retry in \d+h", d))
 def tts(text, path):
     """VO WAJIB Gemini 3.8 Flash TTS voice Charon (pilihan Disa 20 Des 2026).
     REST resmi v1beta interactions (bentuk 3.8 beda dari 2.5: speech_config
     berupa [{"voice": ...}], audio di steps[].content[].data, unary = WAV RIFF).
-    Satu request per video demi kuota free tier. Tanpa cadangan VO lain:
-    gagal/kuota habis = run gagal jelas, tidak jatuh diam-diam."""
-    global _TTS_CALLS
-    key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not key:
+    Satu request per video demi kuota free tier (10/hari/akun). Rotasi
+    multi-akun: 429 kuota harian = pindah key berikutnya SEKETIKA tanpa
+    retry panjang di key habis; 429 laju/5xx dicoba ulang singkat di key sama.
+    Tanpa cadangan VO lain: semua key habis = run gagal jelas.
+    Mengembalikan label key yang berhasil (key-1/key-2/...), bukan nilainya."""
+    global _TTS_CALLS, _KEY_IDX
+    keys = _daftar_key()
+    if not keys:
         raise RuntimeError("GEMINI_API_KEY kosong: secret repo belum terpasang, VO Charon tidak bisa dibuat")
     if _TTS_CALLS:  # jaga laju free tier (perkiraan 3 request/menit)
         time.sleep(22)
-    _TTS_CALLS += 1
     body = json.dumps({
         "model": "gemini-3.8-flash-tts",
         "input": [{"type": "user_input", "content": [{
@@ -279,23 +302,37 @@ def tts(text, path):
         "response_format": {"type": "audio"},
         "generation_config": {"speech_config": [{"voice": "Charon"}]},
     }).encode()
-    req = urllib.request.Request(
-        "https://generativelanguage.googleapis.com/v1beta/interactions", data=body,
-        headers={"x-goog-api-key": key, "Content-Type": "application/json"}, method="POST")
-    for coba in range(3):  # awal + maks 2x ulang jeda panjang, khusus 429/5xx
-        try:
-            with urllib.request.urlopen(req, timeout=180) as r:
-                resp = json.load(r)
-            break
-        except urllib.error.HTTPError as e:
-            detail = e.read().decode(errors="replace")[:300]
-            if e.code == 429 and coba < 2:
-                jeda = 70 * (coba + 1)
-                print(f"Gemini 429 kuota/laju, tunggu {jeda} dtk lalu coba lagi ({coba+1}/2)", flush=True)
-                time.sleep(jeda); continue
-            if e.code >= 500 and coba < 2:
-                time.sleep(30 * (coba + 1)); continue
-            raise RuntimeError(f"Gemini TTS gagal HTTP {e.code}: {detail}") from e
+    resp, label_ok = None, None
+    while _KEY_IDX < len(keys):
+        label, key = keys[_KEY_IDX]
+        if label in _KEYS_HABIS:
+            _KEY_IDX += 1; continue
+        for coba in range(3):  # awal + maks 2x ulang singkat, khusus 429 laju/5xx
+            _TTS_CALLS += 1
+            req = urllib.request.Request(
+                "https://generativelanguage.googleapis.com/v1beta/interactions", data=body,
+                headers={"x-goog-api-key": key, "Content-Type": "application/json"}, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=180) as r:
+                    resp = json.load(r)
+                label_ok = label; break
+            except urllib.error.HTTPError as e:
+                detail = e.read().decode(errors="replace")[:300]
+                if e.code == 429 and _kuota_harian(detail):
+                    _KEYS_HABIS.add(label); _KEY_IDX += 1
+                    print(f"Gemini 429 kuota harian di {label}, pindah key berikutnya", flush=True)
+                    break  # keluar loop coba, lanjut key berikutnya tanpa jeda
+                if e.code == 429 and coba < 2:
+                    jeda = 25 * (coba + 1)
+                    print(f"Gemini 429 laju di {label}, tunggu {jeda} dtk lalu coba lagi ({coba+1}/2)", flush=True)
+                    time.sleep(jeda); continue
+                if e.code >= 500 and coba < 2:
+                    time.sleep(30 * (coba + 1)); continue
+                raise RuntimeError(f"Gemini TTS gagal HTTP {e.code} di {label}: {detail}") from e
+        if label_ok: break
+    if resp is None:
+        raise RuntimeError(f"Gemini TTS: kuota harian semua key habis ({', '.join(sorted(_KEYS_HABIS))}); "
+                           "tambah secret GEMINI_API_KEY_2/3/4 atau tunggu reset kuota")
     data = None
     for step in resp.get("steps", []):
         for c in step.get("content", []):
@@ -309,7 +346,8 @@ def tts(text, path):
     _simpan_audio(data, path)
     if not os.path.exists(path) or os.path.getsize(path) < 10000:
         raise RuntimeError("VO Gemini Charon menghasilkan berkas kosong/kecil")
-    print(f"VO Gemini Charon ok (request ke-{_TTS_CALLS})", flush=True)
+    print(f"VO Gemini Charon ok via {label_ok} (request ke-{_TTS_CALLS})", flush=True)
+    return label_ok
 def run_ffmpeg(args, label, timeout=240):
     """ffmpeg selalu -nostdin + stdin tertutup + timeout keras per tahap.
     Run 50629652303 timeout 55 menit sesudah 6 VO Gemini ok; tahap visual/final
@@ -356,7 +394,7 @@ def render_one(idx, outdir):
     # kata kunci ditulis sebagai elipsis di naskah, bukan dua berkas terpisah.
     vo_file = os.path.join(work, "vo.wav")
     naskah_vo = fonetis(meta["vo_main"] + " ... " + meta["vo_close"])
-    tts(naskah_vo, vo_file)
+    key_label = tts(naskah_vo, vo_file)
     # Berkas VO ikut artifact agar masuk bank database audio Charon lokal
     # sesudah unduh, tanpa generate ulang (keputusan Disa 20 Des 2026).
     vo_name = name[:-4] + "-vo.wav"
@@ -398,7 +436,7 @@ def render_one(idx, outdir):
                                      "pin_komentar","tautan_hadiah","artikel_url","artikel_nama",
                                      "title","vo","caption")}
     meta_out.update(file=name, vo_file=vo_name, naskah_vo=naskah_vo,
-                    vo_duration=round(vo_dur,2),
+                    vo_duration=round(vo_dur,2), gemini_key_label=key_label,
                     duration=round(dur_of(final),2), voice=voice,
                     music="tanpa musik latar (voice-first, riset referensi 20 Des 2026); "
                           "klik UI halus orisinal + jeda sebelum ajakan kata kunci")
