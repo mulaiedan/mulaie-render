@@ -53,11 +53,21 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
           GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
-          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}        
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          GEMINI_API_KEY_7: ${{ secrets.GEMINI_API_KEY_7 }}
+          GEMINI_API_KEY_8: ${{ secrets.GEMINI_API_KEY_8 }}
+          GEMINI_API_KEY_9: ${{ secrets.GEMINI_API_KEY_9 }}
+          GEMINI_API_KEY_10: ${{ secrets.GEMINI_API_KEY_10 }}        
+        
         run: |
           python3 stok-tiktok/produce_stok.py --start ${{ steps.batch.outputs.start }} --count 6 --out out
           ls -lh out/*.mp4
           for f in out/*.mp4; do ffprobe -v error -show_entries stream=width,height -show_entries format=duration -of csv=p=0 "$f"; done
+          for f in out/*.mp4; do ffprobe -v error -show_entries stream=width,height -show_entries format=duration -of csv=p=0 "$f"; done
+          
+          
 
       - name: Unggah hasil render
         if: steps.batch.outputs.done == 'false'
