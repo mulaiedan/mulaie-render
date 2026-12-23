@@ -1,0 +1,57 @@
+name: Render YouTube Mulaie Ep1
+
+# Video panjang tutorial ep1 "Kalender Konten Januari 2027" (16:9, VO Charon
+# per adegan, 14 request Gemini). Manual saja (workflow_dispatch), tidak cron:
+# jalankan sekali, unduh artifact, QC + gerbang dengar, hapus artifact sendiri.
+# Kuota free tier 10 request/hari/akun; rotasi secret GEMINI_API_KEY.._10 yang
+# sama dengan stok TikTok (jangan jalankan bersamaan dengan batch stok besar).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: render-youtube-ep1
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pasang ffmpeg dan font
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+          pip install -q pillow
+
+      - name: Render ep1
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          GEMINI_API_KEY_7: ${{ secrets.GEMINI_API_KEY_7 }}
+          GEMINI_API_KEY_8: ${{ secrets.GEMINI_API_KEY_8 }}
+          GEMINI_API_KEY_9: ${{ secrets.GEMINI_API_KEY_9 }}
+          GEMINI_API_KEY_10: ${{ secrets.GEMINI_API_KEY_10 }}
+        run: |
+          python3 youtube-mulaie/render_ep1.py --out out
+          ls -lh out/
+          ffprobe -v error -show_entries stream=width,height -show_entries format=duration -of csv=p=0 out/ep1-kalender-konten.mp4
+
+      - name: Unggah hasil render
+        uses: actions/upload-artifact@v4
+        with:
+          name: youtube-ep1-kalender-konten
+          path: |
+            out/ep1-kalender-konten.mp4
+            out/thumbnail.png
+            out/*-vo.wav
+            out/manifest.json
+          retention-days: 1
