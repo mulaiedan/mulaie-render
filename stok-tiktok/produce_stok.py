@@ -44,6 +44,22 @@ def center_at(d, text, cx, y, f, fill, maxw=940, lh=1.12):
         d.text((cx - d.textlength(ln, font=f) / 2, y), ln, font=f, fill=fill)
         y += f.size * lh
     return y
+def fit_font(d, text, maxw, size, bold=True, min_size=30):
+    """Font terbesar <= size agar teks muat SATU baris dalam maxw.
+    Perbaikan QC 24 Des 2026: "KOMEN 'KALENDER'" font 92 lebarnya 1016 > 860
+    sehingga membungkus 2 baris, baris kedua keluar kotak banner dan menimpa
+    subtitle (batch 60 idx61/64/65, stok04). Banner/kartu akhir tidak boleh
+    membungkus: kecilkan font, bukan biarkan meluber."""
+    while size > min_size and d.textlength(text, font=font(size, bold)) > maxw:
+        size -= 2
+    return font(size, bold)
+def keyword_banner(d, pal, keyword, y0=1420, y1=1590):
+    """Banner kata kunci satu baris di zona aman bawah; subtitle mulai >=1610."""
+    d.rounded_rectangle([90, y0, 990, y1], 60, fill=pal[0], outline=(255,255,255), width=8)
+    teks = f"KOMEN '{keyword}'"
+    f = fit_font(d, teks, 840, 92)
+    d.text(((W - d.textlength(teks, font=f)) / 2, (y0 + y1 - f.size) / 2 - 4),
+           teks, font=f, fill=(255,255,255))
 def bg(pal, variant):
     img = Image.new("RGB", (W, H), pal[2]); d = ImageDraw.Draw(img, "RGBA")
     for i in range(H):
@@ -59,7 +75,8 @@ def header(d, pal, seri, slot_label):
     d.rounded_rectangle([48, 44, 560, 118], 36, fill=pal[0])
     d.text((78, 60), seri, font=font(38), fill=(255,255,255))
     d.rounded_rectangle([640, 44, 1032, 118], 36, fill=(255,255,255))
-    t = slot_label; d.text(((640+1032-d.textlength(t, font=font(38)))/2, 60), t, font=font(38), fill=pal[0])
+    t = slot_label; f = fit_font(d, t, 360, 38)
+    d.text(((640+1032-d.textlength(t, font=f))/2, 81 - f.size/2), t, font=f, fill=pal[0])
     d.text((54, H-112), "mulaie | Template UMKM", font=font(42), fill=(255,255,255))
 def visual(d, pal, subject, kind, cx=540, cy=900, scale=1.0, accent=None):
     accent = accent or pal[1]; w, h = int(680*scale), int(820*scale)
@@ -107,9 +124,8 @@ def scene(pal, variant, seri, slot_label, big, sub, kind, subject, badge=None, k
         d.rounded_rectangle([240, 1460, 840, 1560], 50, fill=pal[0])
         center(d, badge, 1484, font(52), (255,255,255), 560)
     if keyword:  # gerbang kata kunci BESAR (riset: ajakan kecil = 2 komentar, besar = 151)
-        d.rounded_rectangle([90, 1420, 990, 1580], 60, fill=pal[0], outline=(255,255,255), width=8)
-        center(d, f"KOMEN '{keyword}'", 1448, font(92), (255,255,255), 860)
-    center(d, sub, 1610, font(52, False), (31,41,55), 920)
+        keyword_banner(d, pal, keyword)
+    center(d, sub, 1620, font(52, False), (31,41,55), 920)
     return img
 
 BLOG_URL = "https://www.lupan.web.id/"
@@ -135,17 +151,21 @@ def scene_ab_split(pal, variant, seri, label, kw, p1, p2, kind, subject, keyword
     for i in range(tot):
         x0 = 48 + i * (bw + 10)
         d.rounded_rectangle([x0, 134, x0 + bw, 150], 8, fill=pal[0] if i < cur else (255,255,255,170))
-    center(d, (kw + ": A ATAU B?").upper(), 170, font(80), pal[0])
-    center(d, "yang mana bikin pembeli berhenti scroll?", 420, font(50, False), (31,41,55), 940)
+    # Judul panjang membungkus >3 baris dan dulu menimpa subjudul tetap di 420
+    # (idx61). Kecilkan judul sampai <=3 baris, subjudul mengikuti akhir judul.
+    judul = (kw + ": A ATAU B?").upper(); fjudul = font(80)
+    while fjudul.size > 52 and len(wrap(d, judul, fjudul, 940)) > 3:
+        fjudul = font(fjudul.size - 4)
+    y = center(d, judul, 170, fjudul, pal[0])
+    center(d, "yang mana bikin pembeli berhenti scroll?", max(420, y + 8), font(50, False), (31,41,55), 940)
     visual(d, pal, subject, kind, cx=272, cy=960, scale=0.62)
     visual(d, pal, subject, kind, cx=808, cy=960, scale=0.62, accent=pal[0])
     for cx, lab in [(272, "A"), (808, "B")]:
         d.ellipse([cx-62, 560, cx+62, 684], fill=pal[0], outline=(255,255,255), width=6)
         d.text((cx-d.textlength(lab, font=font(76))/2, 580), lab, font=font(76), fill=(255,255,255))
     chip(d, 272, 1280, p1, pal); chip(d, 808, 1280, p2, pal)
-    d.rounded_rectangle([90, 1420, 990, 1580], 60, fill=pal[0], outline=(255,255,255), width=8)
-    center(d, f"KOMEN '{keyword}'", 1448, font(92), (255,255,255), 860)
-    center(d, "tebak dulu, jawabannya dibuka di video ini", 1610, font(48, False), (31,41,55), 920)
+    keyword_banner(d, pal, keyword)
+    center(d, "tebak dulu, jawabannya dibuka di video ini", 1620, font(48, False), (31,41,55), 920)
     return img
 def endcard(pal, variant, seri, label, keyword, progress, extra=None):
     img, d = bg(pal, variant); header(d, pal, seri, label)
@@ -154,10 +174,15 @@ def endcard(pal, variant, seri, label, keyword, progress, extra=None):
         x0 = 48 + i * (bw + 10)
         d.rounded_rectangle([x0, 134, x0 + bw, 150], 8, fill=pal[0] if i < cur else (255,255,255,170))
     center(d, "MAU TEMPLATENYA?", 300, font(88), pal[0])
-    d.rounded_rectangle([60, 560, 1020, 860], 70, fill=pal[0], outline=(255,255,255), width=10)
-    center(d, "KOMEN", 610, font(72), (255,255,255), 900)
-    center(d, f"'{keyword}'", 700, font(150), (255,255,255), 900)
-    y = center(d, "kukirim tautan template gratisnya", 920, font(58), (31,41,55), 940)
+    # Kata kunci panjang ('KALENDER' font 150 = 990px) dulu meluber keluar
+    # kotak 560-860 dan menimpa teks di bawahnya. Font menyesuaikan lebar
+    # kotak dan kotak ditinggikan; teks berikut mulai di bawah kotak.
+    d.rounded_rectangle([60, 540, 1020, 900], 70, fill=pal[0], outline=(255,255,255), width=10)
+    center(d, "KOMEN", 585, font(72), (255,255,255), 900)
+    teks = f"'{keyword}'"; fkw = fit_font(d, teks, 880, 150)
+    d.text(((W - d.textlength(teks, font=fkw)) / 2, 720 - fkw.size / 2),
+           teks, font=fkw, fill=(255,255,255))
+    y = center(d, "kukirim tautan template gratisnya", 950, font(58), (31,41,55), 940)
     y = center(d, "tautannya kupin di komentar", y + 16, font(50, False), (31,41,55), 940)
     if extra: center(d, extra, y + 44, font(56), pal[0], 940)
     center(d, "simpan + bagikan ke teman UMKM", 1420, font(52), pal[0], 940)
@@ -412,8 +437,12 @@ def render_one(idx, outdir):
         zoom = "min(zoom+0.0012,1.09)" if i % 2 == 0 else "max(1.09-0.0012*on,1.0)"
         # preset medium 1080x1920 = ~5 dtk/adegan lokal; veryfast crf20 ~2x
         # lebih cepat ukuran mirip. Scale 1350 cukup untuk zoom maks 1.09.
+        # x/y terpusat: tanpa itu zoompan memotong dari kiri-atas sehingga
+        # header/footer bergeser keluar frame pada zoom maksimum.
         run_ffmpeg(["-y","-v","error","-loop","1","-i",p,
-            "-vf",f"scale=1350:2400,zoompan=z='{zoom}':d={int(seg*30)}:s=1080x1920:fps=30",
+            "-vf",(f"scale=1350:2400,zoompan=z='{zoom}'"
+                   f":x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)'"
+                   f":d={int(seg*30)}:s=1080x1920:fps=30"),
             "-t",str(seg),"-c:v","libx264","-preset","veryfast","-crf","20",
             "-pix_fmt","yuv420p","-r","30",c], f"adegan {i}")
     lst = os.path.join(work, "list.txt")
