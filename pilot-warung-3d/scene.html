@@ -99,22 +99,42 @@ for (const ry of [2.15, 2.75]) {
     cyl(0.19, 0.19, 0.08, 0x78350f, -2.95 + i * 0.56, ry + 0.51, -1.95, warung);
   }
 }
-// Papan menu
-const menu = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.2),
-  new THREE.MeshBasicMaterial({ map: canvasTex(380, 440, (g, w, h) => {
+// Papan daftar harga realistis (masukan Disa 25 Des): item + harga rupiah
+// warung UMKM terbaca, digeser masuk zona aman (tidak terpotong tepi kanan),
+// kamera zoom ke papan ini saat narasi membahas harga (baris 3, 4, 7).
+const menu = new THREE.Mesh(new THREE.PlaneGeometry(2.35, 2.65),
+  new THREE.MeshBasicMaterial({ map: canvasTex(640, 720, (g, w, h) => {
     g.fillStyle = '#fffbeb'; g.fillRect(0, 0, w, h);
-    g.strokeStyle = '#14532d'; g.lineWidth = 14; g.strokeRect(8, 8, w - 16, h - 16);
-    g.fillStyle = '#14532d'; g.font = 'bold 58px sans-serif'; g.textAlign = 'center';
-    g.fillText('MENU', w / 2, 78);
-    g.fillStyle = '#1f2937'; g.font = '40px sans-serif'; g.textAlign = 'left';
-    [['Nasi Ayam', '15rb'], ['Mie Goreng', '13rb'], ['Es Teh', '5rb'], ['Kopi', '8rb']]
-      .forEach((r, i) => { g.fillText(r[0], 34, 160 + i * 66); g.textAlign = 'right'; g.fillText(r[1], w - 34, 160 + i * 66); g.textAlign = 'left'; });
+    g.strokeStyle = '#14532d'; g.lineWidth = 16; g.strokeRect(10, 10, w - 20, h - 20);
+    g.fillStyle = '#14532d'; g.fillRect(10, 10, w - 20, 104);
+    g.fillStyle = '#fbbf24'; g.font = 'bold 56px sans-serif'; g.textAlign = 'center';
+    g.fillText('DAFTAR HARGA', w / 2, 82);
+    const items = [
+      ['Nasi Ayam Geprek', '15.000'], ['Ayam Bakar + Nasi', '18.000'],
+      ['Mie Goreng Telur', '13.000'], ['Nasi Campur', '12.000'],
+      ['Es Teh Manis', '5.000'], ['Kopi Tubruk', '8.000'],
+      ['Gorengan (pcs)', '2.000']];
+    items.forEach((r, i) => {
+      const y = 188 + i * 66;
+      if (i % 2 === 0) { g.fillStyle = '#fef3c7'; g.fillRect(26, y - 44, w - 52, 58); }
+      g.fillStyle = '#1f2937'; g.font = 'bold 38px sans-serif'; g.textAlign = 'left';
+      g.fillText(r[0], 40, y);
+      const lebarNama = g.measureText(r[0]).width;
+      g.fillStyle = '#9ca3af'; g.font = '32px sans-serif';
+      const sisa = Math.max(0, (w - 245) - (52 + lebarNama));
+      g.fillText('.'.repeat(Math.floor(sisa / 9)), 52 + lebarNama, y);
+      g.fillStyle = '#b45309'; g.font = 'bold 40px sans-serif'; g.textAlign = 'right';
+      g.fillText('Rp' + r[1], w - 40, y);
+    });
+    g.fillStyle = '#14532d'; g.font = 'italic bold 30px sans-serif'; g.textAlign = 'center';
+    g.fillText('Harga terbaru - terima kasih', w / 2, h - 34);
   }) }));
-menu.position.set(2.62, 2.05, -2.0); warung.add(menu);
+menu.position.set(2.3, 1.98, -2.0); warung.add(menu);
+box(2.5, 2.8, 0.08, 0x78350f, 2.3, 1.98, -2.06, warung); // bingkai kayu papan harga
 // Lampu gantung berayun
 const lamps = [];
 for (let i = 0; i < 3; i++) {
-  const g = new THREE.Group(); g.position.set(-2.4 + i * 2.4, 3.05, 1.9); warung.add(g);
+  const g = new THREE.Group(); g.position.set(-2.7 + i * 1.8, 3.05, 1.9); warung.add(g);
   cyl(0.02, 0.02, 0.55, 0x374151, 0, -0.27, 0, g, 6);
   const shade = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.3, 16, 1, true), mat(0xf59e0b));
   shade.position.y = -0.62; g.add(shade);
@@ -190,7 +210,7 @@ function character({ baju, celana, rambut, celemek = false, jilbab = null }) {
 const penjual = character({ baju: 0x0d9488, celana: 0x1e3a5f, rambut: 0x1f2937, celemek: true });
 penjual.position.set(0.1, 0.55, -0.55); penjual.scale.setScalar(1.15); scene.add(penjual);
 const pembeli = character({ baju: 0xdb2777, celana: 0x7c3aed, rambut: 0x78350f, jilbab: 0xf59e0b });
-pembeli.position.set(1.45, 0, 2.9); pembeli.rotation.y = -0.35; pembeli.scale.setScalar(1.1); scene.add(pembeli);
+pembeli.position.set(0.45, 0, 3.35); pembeli.rotation.y = -0.35; pembeli.scale.setScalar(1.1); scene.add(pembeli);
 const pembeli2 = character({ baju: 0x2563eb, celana: 0x374151, rambut: 0x111827 });
 pembeli2.position.set(-2.15, 0.18, 3.3); pembeli2.scale.setScalar(1.05); pembeli2.rotation.y = 0.9; scene.add(pembeli2);
 

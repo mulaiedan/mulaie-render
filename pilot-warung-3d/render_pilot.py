@@ -129,10 +129,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     # Banner kata kunci frame pertama (3,2 detik pertama, zona atas)
     add(0, 3.2, "Banner", "{\\pos(540,90)}KOMEN: TEMPLATE\\N{\\fs40\\c&H000B9EF5&}template gratis", 3)
     for s in segmen:
+        # Label + pil di area langit atas (y 215/310): tidak menutup penjual,
+        # papan daftar harga (tengah), maupun subtitle (y 1640).
         if s.get("label"):
-            add(s["mulai"], s["selesai"], "Label", "{\\pos(540,800)}" + s["label"], 2)
+            add(s["mulai"], s["selesai"], "Label", "{\\pos(540,215)}" + s["label"], 2)
         if s.get("pil"):
-            add(s["mulai"], s["selesai"], "Pil", "{\\pos(540,900)}" + s["pil"], 2)
+            add(s["mulai"], s["selesai"], "Pil", "{\\pos(540,312)}" + s["pil"], 2)
         # Subtitle kata per kata: kata aktif berwarna amber
         kata = s["vo"].split()
         bobot = [len(k) + 2 for k in kata]
@@ -176,7 +178,16 @@ def main():
     jeda = EP["jeda_antar_baris"]
     for i, b in enumerate(EP["baris"], 1):
         vo = os.path.join(args.out, f"pilot-baris{i:02d}-vo.wav")
-        label = "bank/lokal" if args.skip_tts else tts(b["vo"], vo)
+        vo_bank = os.path.join(HERE, "vo", f"pilot-baris{i:02d}-vo.wav.b64")
+        if os.path.exists(vo_bank) and os.path.getsize(vo_bank) > 5000:
+            # VO Charon baris sama dari bank (base64 di repo): pakai ulang,
+            # tanpa kuota TTS baru
+            open(vo, "wb").write(base64.b64decode(open(vo_bank).read()))
+            label = "bank-charon"
+        elif args.skip_tts:
+            label = "bank/lokal"
+        else:
+            label = tts(b["vo"], vo)
         d = durasi(vo)
         seg = {"id": i, "vo": b["vo"], "label": b.get("label"), "pil": b.get("pil"),
                "kamera": b["kamera"], "mulai": round(t, 3), "vo_selesai": round(t + d, 3),
@@ -188,7 +199,7 @@ def main():
     total = kartu_mulai + EP["kartu_akhir_detik"]
     # segmen kartu akhir: kamera lebar tetap
     segmen.append({"id": len(segmen) + 1, "vo": "", "label": None, "pil": None,
-                   "kamera": [0, 2.7, 11.8, 0, 1.6, 0],
+                   "kamera": [0, 2.9, 15.4, 0, 1.6, 0],
                    "mulai": round(kartu_mulai, 3), "vo_selesai": round(kartu_mulai, 3),
                    "selesai": round(total, 3)})
     timeline = {"total": round(total, 3), "fps": EP["fps"],

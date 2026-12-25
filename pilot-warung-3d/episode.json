@@ -28,29 +28,31 @@
   },
   {
    "kamera": [
-    2.4,
-    2.75,
-    12.0,
-    1.2,
-    1.9,
-    -0.8
+    2.0,
+    2.35,
+    6.4,
+    2.3,
+    1.95,
+    -2.0
    ],
-   "label": "PAPAN MENU",
+   "label": "DAFTAR HARGA",
    "pil": "BUKTI: HARGA LAMA",
-   "vo": "Harga menu lama belum pernah diperbarui."
+   "vo": "Harga menu lama belum pernah diperbarui.",
+   "harga": true
   },
   {
    "kamera": [
-    -2.2,
-    2.35,
-    11.6,
-    -1.4,
-    1.7,
-    -0.8
+    1.2,
+    2.5,
+    8.6,
+    1.5,
+    1.85,
+    -1.2
    ],
    "label": "TOPLES BAHAN",
    "pil": "BUKTI: BAHAN NAIK",
-   "vo": "Bahan naik, harga jual tetap sama."
+   "vo": "Bahan naik, harga jual tetap sama.",
+   "harga": true
   },
   {
    "kamera": [
@@ -80,16 +82,17 @@
   },
   {
    "kamera": [
-    2.6,
-    2.5500000000000003,
-    12.200000000000001,
-    1.0,
-    1.8,
-    -0.6
+    1.7,
+    2.2,
+    6.9,
+    2.3,
+    1.95,
+    -2.0
    ],
-   "label": "MENU BARU",
+   "label": "DAFTAR HARGA JELAS",
    "pil": "TEMPLATE MENU GRATIS",
-   "vo": "Template menu membuat harga selalu jelas."
+   "vo": "Template menu membuat harga selalu jelas.",
+   "harga": true
   },
   {
    "kamera": [
@@ -121,7 +124,7 @@
    "kamera": [
     0,
     2.95,
-    13.6,
+    15.0,
     0,
     1.6,
     0
