@@ -131,10 +131,12 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
     for s in segmen:
         # Label + pil di area langit atas (y 215/310): tidak menutup penjual,
         # papan daftar harga (tengah), maupun subtitle (y 1640).
-        if s.get("label"):
-            add(s["mulai"], s["selesai"], "Label", "{\\pos(540,215)}" + s["label"], 2)
-        if s.get("pil"):
-            add(s["mulai"], s["selesai"], "Pil", "{\\pos(540,312)}" + s["pil"], 2)
+        # Label/pil mulai sesudah banner kata kunci (3,2 dtk) agar tidak tertimpa
+        label_mulai = max(s["mulai"], 3.25)
+        if s.get("label") and label_mulai < s["selesai"]:
+            add(label_mulai, s["selesai"], "Label", "{\\pos(540,215)}" + s["label"], 2)
+        if s.get("pil") and label_mulai < s["selesai"]:
+            add(label_mulai, s["selesai"], "Pil", "{\\pos(540,312)}" + s["pil"], 2)
         # Subtitle kata per kata: kata aktif berwarna amber
         kata = s["vo"].split()
         bobot = [len(k) + 2 for k in kata]
