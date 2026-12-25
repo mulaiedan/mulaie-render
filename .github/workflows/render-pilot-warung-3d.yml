@@ -1,0 +1,80 @@
+name: Render Pilot Warung 3D
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pilot-warung-3d/**"
+      - "!pilot-warung-3d/terunduh.json"
+      - ".github/workflows/render-pilot-warung-3d.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: render-pilot-warung-3d
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pasang ffmpeg, font, node
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg fonts-dejavu-core
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Pasang dependensi render (three.js + puppeteer)
+        working-directory: pilot-warung-3d
+        run: npm install --no-audit --no-fund
+      - name: Render pilot warung 3D
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_API_KEY_6: ${{ secrets.GEMINI_API_KEY_6 }}
+          GEMINI_API_KEY_7: ${{ secrets.GEMINI_API_KEY_7 }}
+          GEMINI_API_KEY_8: ${{ secrets.GEMINI_API_KEY_8 }}
+          GEMINI_API_KEY_9: ${{ secrets.GEMINI_API_KEY_9 }}
+          GEMINI_API_KEY_10: ${{ secrets.GEMINI_API_KEY_10 }}
+        run: |
+          time python3 pilot-warung-3d/render_pilot.py --out out
+          ls -lh out/*.mp4 out/manifest.json
+          ffprobe -v error -show_entries stream=width,height,codec_name -show_entries format=duration -of default=noprint_wrappers=1 out/pilot-warung-3d.mp4
+      - name: Unggah hasil render (artifact)
+        id: artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: pilot-warung-3d
+          path: |
+            out/pilot-warung-3d.mp4
+            out/*-vo.wav
+            out/manifest.json
+            out/timeline.json
+          retention-days: 1
+      - name: Terbitkan aset release untuk diunduh Muse
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ steps.artifact.outputs.artifact-id }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          p = "out/manifest.json"
+          m = json.load(open(p))
+          m["artifact_id"] = int(os.environ["ARTIFACT_ID"])
+          m["run_id"] = int(os.environ["GITHUB_RUN_ID"])
+          json.dump(m, open(p, "w"), ensure_ascii=False, indent=2)
+          print("manifest artifact_id", m["artifact_id"], "run_id", m["run_id"])
+          PY
+          TAG="pilot-warung-3d-${{ github.run_id }}"
+          gh release create "$TAG" out/pilot-warung-3d.mp4 out/manifest.json out/timeline.json out/*-vo.wav \
+            --title "Pilot Warung 3D (run ${{ github.run_id }})" \
+            --notes "Hasil render pilot untuk QC Disa. Muse mengunduh, memverifikasi, lalu menghapus release dan artifact ini sendiri."
+          echo "release tag: $TAG"
