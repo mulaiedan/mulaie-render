@@ -1,0 +1,45 @@
+name: Hapus Release Pilot Terunduh
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "pilot-warung-3d/terunduh.json"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: hapus-release-pilot
+  cancel-in-progress: false
+
+jobs:
+  hapus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Hapus release tercantum penanda
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, subprocess
+          data = json.load(open("pilot-warung-3d/terunduh.json"))
+          tags = data.get("release_tags", [])
+          print("Release untuk dihapus:", tags)
+          for tag in tags:
+              r = subprocess.run(["gh", "release", "delete", tag, "--yes", "--cleanup-tag"],
+                                 capture_output=True, text=True)
+              print(tag, r.returncode, (r.stdout + r.stderr).strip()[:200])
+              if r.returncode != 0 and "not found" not in (r.stdout + r.stderr).lower():
+                  raise SystemExit(f"Gagal menghapus release {tag}")
+          r = subprocess.run(["gh", "release", "list", "--limit", "50"],
+                             capture_output=True, text=True, check=True)
+          print(r.stdout)
+          for tag in tags:
+              if tag in r.stdout:
+                  raise SystemExit(f"Release masih ada sesudah DELETE: {tag}")
+          print("Terverifikasi hilang:", tags)
+          PY
