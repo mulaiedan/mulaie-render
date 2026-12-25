@@ -18,7 +18,7 @@ document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0xbae6fd);
 scene.fog = new THREE.Fog(0xbae6fd, 18, 34);
-const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 60);
+const camera = new THREE.PerspectiveCamera(46, W / H, 0.1, 60);
 
 scene.add(new THREE.HemisphereLight(0xffffff, 0x86efac, 1.15));
 const sun = new THREE.DirectionalLight(0xfff7d6, 2.2);
@@ -82,11 +82,11 @@ const etalase = box(2.2, 0.75, 0.7, 0xbae6fd, -1.5, 1.75, 0.5, warung);
 etalase.material = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.45, roughness: 0.15 });
 for (let i = 0; i < 5; i++) sph(0.16, [0xf59e0b, 0xef4444, 0x84cc16, 0xf97316, 0xeab308][i], -2.3 + i * 0.4, 1.55, 0.5, warung);
 // Panci + uap
-cyl(0.42, 0.36, 0.4, 0x6b7280, 1.55, 1.58, 0.45, warung);
-cyl(0.44, 0.44, 0.07, 0x4b5563, 1.55, 1.81, 0.45, warung);
+cyl(0.42, 0.36, 0.4, 0x6b7280, 0.85, 1.58, 0.45, warung);
+cyl(0.44, 0.44, 0.07, 0x4b5563, 0.85, 1.81, 0.45, warung);
 const steam = [];
 for (let i = 0; i < 10; i++) {
-  const s = sph(0.09, 0xffffff, 1.55, 2.0, 0.45, warung);
+  const s = sph(0.09, 0xffffff, 0.85, 2.0, 0.45, warung);
   s.material = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 });
   steam.push(s);
 }
@@ -110,7 +110,7 @@ const menu = new THREE.Mesh(new THREE.PlaneGeometry(1.9, 2.2),
     [['Nasi Ayam', '15rb'], ['Mie Goreng', '13rb'], ['Es Teh', '5rb'], ['Kopi', '8rb']]
       .forEach((r, i) => { g.fillText(r[0], 34, 160 + i * 66); g.textAlign = 'right'; g.fillText(r[1], w - 34, 160 + i * 66); g.textAlign = 'left'; });
   }) }));
-menu.position.set(2.45, 2.05, -2.0); warung.add(menu);
+menu.position.set(2.62, 2.05, -2.0); warung.add(menu);
 // Lampu gantung berayun
 const lamps = [];
 for (let i = 0; i < 3; i++) {
@@ -166,13 +166,13 @@ function character({ baju, celana, rambut, celemek = false, jilbab = null }) {
   box(0.24, 0.12, 0.36, 0x374151, 0.16, 0.06, 0.06, g);
   const head = sph(0.36, 0xfcd9b8, 0, 1.72, 0, g);
   if (jilbab) {
-    const j = sph(0.42, jilbab, 0, 1.78, -0.05, g); j.scale.set(1, 1.12, 1);
-    sph(0.33, 0xfcd9b8, 0, 1.7, 0.13, g);
+    const j = sph(0.4, jilbab, 0, 1.8, -0.09, g); j.scale.set(1, 1.12, 1);
+    sph(0.33, 0xfcd9b8, 0, 1.7, 0.17, g);
   } else {
     const hair = sph(0.38, rambut, 0, 1.84, -0.04, g); hair.scale.set(1, 0.78, 1);
   }
-  sph(0.045, 0x1f2937, -0.13, 1.74, 0.34, g);
-  sph(0.045, 0x1f2937, 0.13, 1.74, 0.34, g);
+  sph(0.045, 0x1f2937, -0.13, 1.74, jilbab ? 0.47 : 0.34, g);
+  sph(0.045, 0x1f2937, 0.13, 1.74, jilbab ? 0.47 : 0.34, g);
   sph(0.07, 0xfda4af, -0.22, 1.6, 0.3, g);
   sph(0.07, 0xfda4af, 0.22, 1.6, 0.3, g);
   const arms = {};
@@ -188,11 +188,11 @@ function character({ baju, celana, rambut, celemek = false, jilbab = null }) {
   return g;
 }
 const penjual = character({ baju: 0x0d9488, celana: 0x1e3a5f, rambut: 0x1f2937, celemek: true });
-penjual.position.set(-0.7, 0.25, -0.55); scene.add(penjual);
+penjual.position.set(0.1, 0.55, -0.55); penjual.scale.setScalar(1.15); scene.add(penjual);
 const pembeli = character({ baju: 0xdb2777, celana: 0x7c3aed, rambut: 0x78350f, jilbab: 0xf59e0b });
-pembeli.position.set(1.7, 0, 2.5); pembeli.rotation.y = -0.5; scene.add(pembeli);
+pembeli.position.set(1.45, 0, 2.9); pembeli.rotation.y = -0.35; pembeli.scale.setScalar(1.1); scene.add(pembeli);
 const pembeli2 = character({ baju: 0x2563eb, celana: 0x374151, rambut: 0x111827 });
-pembeli2.position.set(-2.3, 0.18, 3.15); pembeli2.rotation.y = 0.9; scene.add(pembeli2);
+pembeli2.position.set(-2.15, 0.18, 3.3); pembeli2.scale.setScalar(1.05); pembeli2.rotation.y = 0.9; scene.add(pembeli2);
 
 // Timeline dari render.mjs: {total, segmen:[{mulai,selesai,kamera:[...]}]}
 let TL = { total: 10, segmen: [{ mulai: 0, selesai: 10, kamera: [0, 2.6, 11.5, 0, 1.6, 0] }] };
@@ -217,12 +217,12 @@ window.__setTime = (t) => {
   lamps.forEach((l, i) => { l.rotation.z = Math.sin(t * 1.6 + i * 1.3) * 0.14; l.rotation.x = Math.cos(t * 1.3 + i) * 0.08; });
   steam.forEach((s, i) => {
     const p = ((t * 0.45 + i / steam.length) % 1);
-    s.position.set(1.55 + Math.sin((p * 5) + i) * 0.12, 1.95 + p * 0.85, 0.45);
+    s.position.set(0.85 + Math.sin((p * 5) + i) * 0.12, 1.95 + p * 0.85, 0.45);
     const sc = 0.6 + p * 1.5; s.scale.set(sc, sc, sc);
     s.material.opacity = 0.55 * (1 - p);
   });
   clouds.forEach((c, i) => { c.position.x = -8 + i * 5 + ((t * 0.22 + i * 3) % 6) - 3; });
-  penjual.position.y = 0.25 + Math.abs(Math.sin(t * 2.4)) * 0.05;
+  penjual.position.y = 0.55 + Math.abs(Math.sin(t * 2.4)) * 0.05;
   penjual.userData.arms.R.rotation.z = -2.4 + Math.sin(t * 5.2) * 0.45; // melambai
   penjual.userData.arms.L.rotation.x = Math.sin(t * 2.4) * 0.35;
   penjual.userData.head.rotation.z = Math.sin(t * 1.8) * 0.07;

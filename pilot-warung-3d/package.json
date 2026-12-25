@@ -1,1 +1,1 @@
-{"dependencies":{"puppeteer":"^24.0.0","three":"^0.180.0"},"name":"pilot-warung-3d","private":true,"type":"module"}
+{"name":"pilot-warung-3d","private":true,"type":"module","dependencies":{"puppeteer":"^24.0.0","three":"^0.180.0"}}

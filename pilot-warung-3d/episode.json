@@ -1,1 +1,141 @@
-{"baris":[{"kamera":[0,2.6,11.5,0,1.6,0],"label":"WARUNG RAMAI","pil":null,"vo":"Warungmu ramai, tapi untungnya kenapa tipis?"},{"kamera":[-2.6,2.2,9.5,-0.6,1.5,0],"label":"PEMBELI DATANG","pil":null,"vo":"Seringnya bukan pembeli yang kurang datang."},{"kamera":[2.4,2.4,8.6,1.2,1.9,-0.8],"label":"PAPAN MENU","pil":"BUKTI: HARGA LAMA","vo":"Harga menu lama belum pernah diperbarui."},{"kamera":[-2.2,2.0,8.2,-1.4,1.7,-0.8],"label":"TOPLES BAHAN","pil":"BUKTI: BAHAN NAIK","vo":"Bahan naik, harga jual tetap sama."},{"kamera":[0.4,2.8,8.8,0.2,1.8,-1.0],"label":"RAK STOK","pil":"BUKTI: CATAT STOK","vo":"Stok dicatat di kepala, sering meleset."},{"kamera":[-3.0,2.4,9.2,-0.8,1.3,0.6],"label":"MEJA ORDER","pil":"BUKTI: REKAP ORDER","vo":"Order masuk, tapi tidak tercatat rapi."},{"kamera":[2.6,2.2,8.8,1.0,1.8,-0.6],"label":"MENU BARU","pil":"TEMPLATE MENU GRATIS","vo":"Template menu membuat harga selalu jelas."},{"kamera":[0,3.0,9.6,0,1.7,-0.8],"label":"TABEL STOK","pil":"TABEL STOK HARIAN","vo":"Tabel stok menunjukkan sisa setiap hari."},{"kamera":[0,2.8,11.0,0,1.6,0],"label":"WARUNG RAPI","pil":null,"vo":"Warung rapi, pemiliknya bisa bernapas lega."},{"kamera":[0,2.6,10.2,0,1.6,0],"label":"TEMPLATE GRATIS","pil":"KOMEN: TEMPLATE","vo":"Komen TEMPLATE sekarang, kukirim templatenya gratis."}],"fps":24,"jeda_antar_baris":0.55,"judul":"Warung Ramai tapi Untung Tipis? Pilot Warung 3D","kartu_akhir_detik":3.0,"kata_kunci":"TEMPLATE","lebar_tangkap":540,"tinggi_tangkap":960}
+{
+ "baris": [
+  {
+   "kamera": [
+    0,
+    2.95,
+    14.9,
+    0,
+    1.6,
+    0
+   ],
+   "label": "WARUNG RAMAI",
+   "pil": null,
+   "vo": "Warungmu ramai, tapi untungnya kenapa tipis?"
+  },
+  {
+   "kamera": [
+    -2.6,
+    2.5500000000000003,
+    12.9,
+    -0.6,
+    1.5,
+    0
+   ],
+   "label": "PEMBELI DATANG",
+   "pil": null,
+   "vo": "Seringnya bukan pembeli yang kurang datang."
+  },
+  {
+   "kamera": [
+    2.4,
+    2.75,
+    12.0,
+    1.2,
+    1.9,
+    -0.8
+   ],
+   "label": "PAPAN MENU",
+   "pil": "BUKTI: HARGA LAMA",
+   "vo": "Harga menu lama belum pernah diperbarui."
+  },
+  {
+   "kamera": [
+    -2.2,
+    2.35,
+    11.6,
+    -1.4,
+    1.7,
+    -0.8
+   ],
+   "label": "TOPLES BAHAN",
+   "pil": "BUKTI: BAHAN NAIK",
+   "vo": "Bahan naik, harga jual tetap sama."
+  },
+  {
+   "kamera": [
+    0.4,
+    3.15,
+    12.200000000000001,
+    0.2,
+    1.8,
+    -1.0
+   ],
+   "label": "RAK STOK",
+   "pil": "BUKTI: CATAT STOK",
+   "vo": "Stok dicatat di kepala, sering meleset."
+  },
+  {
+   "kamera": [
+    -3.0,
+    2.75,
+    12.6,
+    -0.8,
+    1.3,
+    0.6
+   ],
+   "label": "MEJA ORDER",
+   "pil": "BUKTI: REKAP ORDER",
+   "vo": "Order masuk, tapi tidak tercatat rapi."
+  },
+  {
+   "kamera": [
+    2.6,
+    2.5500000000000003,
+    12.200000000000001,
+    1.0,
+    1.8,
+    -0.6
+   ],
+   "label": "MENU BARU",
+   "pil": "TEMPLATE MENU GRATIS",
+   "vo": "Template menu membuat harga selalu jelas."
+  },
+  {
+   "kamera": [
+    0,
+    3.35,
+    13.0,
+    0,
+    1.7,
+    -0.8
+   ],
+   "label": "TABEL STOK",
+   "pil": "TABEL STOK HARIAN",
+   "vo": "Tabel stok menunjukkan sisa setiap hari."
+  },
+  {
+   "kamera": [
+    0,
+    3.15,
+    14.4,
+    0,
+    1.6,
+    0
+   ],
+   "label": "WARUNG RAPI",
+   "pil": null,
+   "vo": "Warung rapi, pemiliknya bisa bernapas lega."
+  },
+  {
+   "kamera": [
+    0,
+    2.95,
+    13.6,
+    0,
+    1.6,
+    0
+   ],
+   "label": "TEMPLATE GRATIS",
+   "pil": "KOMEN: TEMPLATE",
+   "vo": "Komen TEMPLATE sekarang, kukirim templatenya gratis."
+  }
+ ],
+ "fps": 24,
+ "jeda_antar_baris": 0.55,
+ "judul": "Warung Ramai tapi Untung Tipis? Pilot Warung 3D",
+ "kartu_akhir_detik": 3.0,
+ "kata_kunci": "TEMPLATE",
+ "lebar_tangkap": 540,
+ "tinggi_tangkap": 960
+}
