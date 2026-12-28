@@ -246,7 +246,23 @@ def main():
          "-r", "30", "-af", "loudnorm=I=-15:TP=-1.5:LRA=11",
          "-c:a", "aac", "-ar", "48000", "-ac", "2", final])
 
+    # VO tambahan di luar pilot (mis. contoh naskah non-A/B, vonis Disa
+    # 28 Des 2026): item di vo-tambahan.json digenerate Charon ke out/
+    # agar ikut artifact+release workflow ini; video pilot tidak berubah.
+    vo_tambahan = []
+    vt_path = os.path.join(HERE, "vo-tambahan.json")
+    if os.path.exists(vt_path):
+        for item in json.load(open(vt_path)).get("items", []):
+            vo = os.path.join(args.out, item["id"] + "-vo.wav")
+            label = tts(item["text"], vo)
+            vo_tambahan.append({"id": item["id"], "text": item["text"],
+                                "vo_file": os.path.basename(vo),
+                                "vo_duration": round(durasi(vo), 2),
+                                "gemini_key_label": label})
+            print("VO tambahan selesai:", item["id"], flush=True)
+
     manifest = {"judul": EP["judul"], "voice": "gemini-3.8-flash-tts-Charon",
+                "vo_tambahan": vo_tambahan,
                 "durasi_detik": round(durasi(final), 2), "fps_tangkap": EP["fps"],
                 "resolusi_tangkap": f"{EP['lebar_tangkap']}x{EP['tinggi_tangkap']}",
                 "resolusi_final": "1080x1920", "render_frame_detik": round(render_detik, 1),
